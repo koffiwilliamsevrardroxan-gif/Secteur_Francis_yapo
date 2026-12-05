@@ -97,8 +97,7 @@ function page_header(string $titre, array $o = []): void
   <div class="subbar subbar-suivi"><div class="wrap subbar-in">
     <span><?= icone('photo', 16) ?> Espace suivi des paroisses · <strong><?= e(suivi_nom()) ?></strong></span>
     <nav aria-label="Espace suivi">
-      <a href="<?= e(url('suivi/index.php#cahiers')) ?>">Cahiers du samedi</a>
-      <a href="<?= e(url('suivi/index.php#cr')) ?>">Comptes rendus</a>
+      <a href="<?= e(url('suivi/index.php')) ?>">Les paroisses</a>
       <a href="<?= e(url('suivi/index.php#libres')) ?>">Samedis sans séance</a>
       <a href="<?= e(url('suivi/profil.php')) ?>">Mon profil</a>
       <form method="post" action="<?= e(url('suivi/deconnexion.php')) ?>"><?= csrf_field() ?><button class="link">Déconnexion</button></form>

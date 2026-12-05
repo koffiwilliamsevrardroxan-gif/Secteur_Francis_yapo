@@ -5,7 +5,7 @@ $p = exiger_formateur();
 $pid = (int)$p['id'];
 
 $samedis = samedis_paroisse($pid);
-$aEnvoyer = array_values(array_filter($samedis, fn($s) => in_array($s['etat'], ['aujourdhui', 'retard', 'bloquant'], true)));
+$aEnvoyer = array_values(array_filter($samedis, fn($s) => in_array($s['etat'], ['aujourdhui', 'retard', 'bloquant', 'rejete'], true)));
 
 if (is_post()) {
     require_post();
@@ -27,7 +27,12 @@ if (is_post()) {
             q('INSERT INTO cahiers (paroisse_id, samedi, commentaire, cree_le) VALUES (?, ?, ?, ?)', [$pid, $sam, mb_substr(post('commentaire'), 0, 2000), now()]);
             $id = (int)db()->lastInsertId();
         } else {
-            q('UPDATE cahiers SET commentaire = ?, lu_le = NULL WHERE id = ?', [mb_substr(post('commentaire'), 0, 2000), $id]);
+            // Nouvel envoi (après un rejet ou pour compléter) : les nouvelles photos remplacent les anciennes
+            foreach (photos_de('cahier', (int)$id) as $old) {
+                @unlink(ROOT_DIR . '/uploads/cahiers/' . $old['fichier']);
+            }
+            q("DELETE FROM photos_envoyees WHERE type = 'cahier' AND ref_id = ?", [$id]);
+            q("UPDATE cahiers SET commentaire = ?, cree_le = ?, lu_le = NULL, statut = 'en_attente', commentaire_suivi = NULL, decide_le = NULL WHERE id = ?", [mb_substr(post('commentaire'), 0, 2000), now(), $id]);
         }
         $n = enregistrer_photos('photos', 'cahier', (int)$id, 'cahiers');
         db()->commit();
@@ -42,8 +47,9 @@ if (is_post()) {
 
 $ETAT = [
     'envoye' => ['Envoyé', 'pill-ok'], 'libre' => ['Pas de séance', 'pill-grey'], 'aujourdhui' => ['À envoyer aujourd’hui', 'pill-info'],
-    'retard' => ['En retard', 'pill-warn'], 'bloquant' => ['Non envoyé : espace bloqué', 'pill-err'],
+    'retard' => ['En retard', 'pill-warn'], 'bloquant' => ['Non envoyé : espace bloqué', 'pill-err'], 'rejete' => ['Rejeté : à renvoyer', 'pill-err'],
 ];
+$DEC = ['en_attente' => ['En attente de validation', 'pill-orange'], 'approuve' => ['Approuvé', 'pill-ok'], 'rejete' => ['Rejeté', 'pill-err']];
 page_header('Cahier de suivi', ['zone' => 'formateur', 'actif' => 'paroisses']);
 ?>
 <main class="wrap section stack" style="gap:22px">
@@ -70,18 +76,19 @@ page_header('Cahier de suivi', ['zone' => 'formateur', 'actif' => 'paroisses']);
       <label class="drop" style="flex:2 1 300px"><?= icone('photo', 28) ?><span>Prendre ou choisir les photos du cahier (une ou plusieurs)</span><input type="file" name="photos[]" accept="image/*" capture="environment" multiple required></label>
     </div>
     <div class="field"><label for="co">Commentaire (facultatif) : leçon du jour, présents, remarques…</label><textarea id="co" name="commentaire" rows="2"></textarea></div>
-    <div><button class="btn"><?= icone('envoyer', 18) ?> Envoyer à l’administrateur</button></div>
+    <div><button class="btn"><?= icone('envoyer', 18) ?> Envoyer au responsable du suivi</button></div>
   </form>
 
   <section class="card">
     <div class="card-head"><h2>Suivi des samedis</h2><span class="muted small">Semestre en cours</span></div>
-    <div class="table-wrap"><table class="t"><thead><tr><th>Samedi</th><th>État</th><th>Dernier délai</th><th>Photos envoyées</th></tr></thead><tbody>
+    <div class="table-wrap"><table class="t"><thead><tr><th>Samedi</th><th>État</th><th>Dernier délai</th><th>Photos envoyées</th><th>Réponse du suivi</th></tr></thead><tbody>
       <?php foreach ($samedis as $s): [$tl, $tc] = $ETAT[$s['etat']]; ?>
         <tr>
           <td class="strong"><?= e(date_longue($s['samedi'])) ?></td>
           <td><span class="pill <?= $tc ?>"><?= e($tl) ?></span><?= $s['motif'] ? ' <span class="muted small">' . e($s['motif']) . '</span>' : '' ?></td>
-          <td class="muted"><?= $s['etat'] === 'envoye' ? 'envoyé le ' . e(date_fr($s['cahier']['cree_le'])) : ($s['etat'] === 'libre' ? '—' : 'samedi ' . e(date_fr($s['limite']))) ?></td>
-          <td><?php if ($s['cahier']): ?><div class="row" style="gap:6px"><?php foreach (photos_de('cahier', (int)$s['cahier']['id']) as $ph): ?><a href="<?= e(photo_url($ph['fichier'], 'cahiers')) ?>" target="_blank" rel="noopener"><img src="<?= e(photo_url($ph['fichier'], 'cahiers')) ?>" alt="Photo du cahier" style="width:56px;height:56px;object-fit:cover;border-radius:8px"></a><?php endforeach; ?></div><?php endif; ?></td>
+          <td class="muted"><?= $s['etat'] === 'rejete' ? 'renvoyer avant le ' . e(date_fr($s['limite'])) : ($s['etat'] === 'envoye' ? 'envoyé le ' . e(date_fr($s['cahier']['cree_le'])) : ($s['etat'] === 'libre' ? '—' : 'samedi ' . e(date_fr($s['limite'])))) ?></td>
+          <td><?php if ($s['cahier']): ?><div class="thumbs"><?php foreach (photos_de('cahier', (int)$s['cahier']['id']) as $ph): ?><button type="button" class="thumb" data-full="<?= e(photo_url($ph['fichier'], 'cahiers')) ?>" aria-label="Agrandir"><img src="<?= e(photo_url($ph['fichier'], 'cahiers')) ?>" alt=""></button><?php endforeach; ?></div><?php endif; ?></td>
+          <td><?php if ($s['cahier']): [$dl, $dc] = $DEC[$s['cahier']['statut']]; ?><span class="pill <?= $dc ?>"><?= e($dl) ?></span><?php if ($s['cahier']['commentaire_suivi']): ?><p class="small" style="margin-top:4px">« <?= e($s['cahier']['commentaire_suivi']) ?> »</p><?php endif; ?><?php endif; ?></td>
         </tr>
       <?php endforeach; ?>
     </tbody></table></div>

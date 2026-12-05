@@ -42,6 +42,24 @@ page_header('Espace formateurs', ['zone' => 'formateur', 'actif' => 'paroisses']
     <div class="notice warn"><div><strong>Ce semestre n’a pas encore commencé</strong> (début le <?= e(date_fr($sem['date_debut'])) ?>).</div></div>
   <?php endif; ?>
 
+  <?php
+  $decisions = array_merge(
+      array_map(fn($r) => $r + ['quoi' => 'Activité « ' . $r['titre'] . ' »', 'lien' => 'formateur/comptes-rendus.php'], all("SELECT titre, statut, commentaire_suivi, decide_le FROM comptes_rendus WHERE paroisse_id = ? AND decide_le >= ? ORDER BY decide_le DESC", [$p['id'], date('Y-m-d', time() - 30 * 86400)])),
+      array_map(fn($r) => $r + ['quoi' => 'Cahier du samedi ' . date_fr($r['samedi']), 'lien' => 'formateur/cahier.php'], all("SELECT samedi, statut, commentaire_suivi, decide_le FROM cahiers WHERE paroisse_id = ? AND decide_le >= ? ORDER BY decide_le DESC", [$p['id'], date('Y-m-d', time() - 30 * 86400)]))
+  );
+  usort($decisions, fn($a, $b) => strcmp($b['decide_le'], $a['decide_le']));
+  if ($decisions): ?>
+  <section class="card stack">
+    <h2>Réponses du responsable du suivi</h2>
+    <?php foreach (array_slice($decisions, 0, 6) as $d): ?>
+      <div class="row" style="gap:10px;align-items:flex-start;border-top:1px solid var(--line);padding-top:10px">
+        <span class="pill <?= $d['statut'] === 'approuve' ? 'pill-ok' : 'pill-err' ?>"><?= $d['statut'] === 'approuve' ? 'Approuvé' : 'Rejeté' ?></span>
+        <div style="flex:1 1 300px"><a href="<?= e(url($d['lien'])) ?>" style="font-weight:700;text-decoration:none"><?= e($d['quoi']) ?></a> <span class="muted small">· <?= e(date_fr($d['decide_le'], true)) ?></span><?php if ($d['commentaire_suivi']): ?><br><span class="small">« <?= e($d['commentaire_suivi']) ?> »</span><?php endif; ?></div>
+      </div>
+    <?php endforeach; ?>
+  </section>
+  <?php endif; ?>
+
   <section class="grid g2">
     <a class="tile" href="<?= e(url('formateur/cahier.php')) ?>"><span class="tag"><?= icone('photo', 12) ?> Chaque samedi</span><strong>Cahier de suivi</strong><span class="muted small">Envoyer la photo du cahier après la séance</span></a>
     <a class="tile" href="<?= e(url('formateur/comptes-rendus.php')) ?>"><span class="tag">Activités</span><strong>Comptes rendus d’activité</strong><span class="muted small">Signaler une activité avec des photos</span></a>

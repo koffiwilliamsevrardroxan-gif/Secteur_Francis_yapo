@@ -154,6 +154,9 @@ CREATE TABLE IF NOT EXISTS comptes_rendus (
   description TEXT NULL,
   cree_le DATETIME NOT NULL,
   lu_le DATETIME NULL,
+  statut ENUM('en_attente','approuve','rejete') NOT NULL DEFAULT 'en_attente',
+  commentaire_suivi TEXT NULL,
+  decide_le DATETIME NULL,
   KEY k_cr_paroisse (paroisse_id, date_activite),
   CONSTRAINT fk_cr_paroisse FOREIGN KEY (paroisse_id) REFERENCES paroisses(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -165,6 +168,9 @@ CREATE TABLE IF NOT EXISTS cahiers (
   commentaire TEXT NULL,
   cree_le DATETIME NOT NULL,
   lu_le DATETIME NULL,
+  statut ENUM('en_attente','approuve','rejete') NOT NULL DEFAULT 'en_attente',
+  commentaire_suivi TEXT NULL,
+  decide_le DATETIME NULL,
   UNIQUE KEY uq_cahier (paroisse_id, samedi),
   CONSTRAINT fk_cahier_paroisse FOREIGN KEY (paroisse_id) REFERENCES paroisses(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

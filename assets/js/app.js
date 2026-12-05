@@ -45,4 +45,40 @@
     gradeForm.addEventListener('submit', function () { dirty = false; });
     window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
   }
+
+  // Photos en plein écran : tout bouton .thumb[data-full], groupé par .thumbs
+  var lb = null, liste = [], pos = 0;
+  function montrer() {
+    lb.querySelector('img').src = liste[pos];
+    lb.querySelector('.lb-count').textContent = liste.length > 1 ? (pos + 1) + ' / ' + liste.length : '';
+    lb.querySelector('.lb-prev').hidden = lb.querySelector('.lb-next').hidden = liste.length < 2;
+  }
+  function fermer() { lb.hidden = true; document.body.style.overflow = ''; }
+  function creer() {
+    lb = document.createElement('div');
+    lb.className = 'lightbox'; lb.hidden = true;
+    lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true'); lb.setAttribute('aria-label', 'Photo en plein écran');
+    lb.innerHTML = '<button type="button" class="lb-close" aria-label="Fermer">×</button><button type="button" class="lb-prev" aria-label="Photo précédente">‹</button><img alt=""><button type="button" class="lb-next" aria-label="Photo suivante">›</button><span class="lb-count"></span>';
+    document.body.appendChild(lb);
+    lb.querySelector('.lb-close').onclick = fermer;
+    lb.querySelector('.lb-prev').onclick = function (e) { e.stopPropagation(); pos = (pos - 1 + liste.length) % liste.length; montrer(); };
+    lb.querySelector('.lb-next').onclick = function (e) { e.stopPropagation(); pos = (pos + 1) % liste.length; montrer(); };
+    lb.addEventListener('click', function (e) { if (e.target === lb) fermer(); });
+    document.addEventListener('keydown', function (e) {
+      if (lb.hidden) return;
+      if (e.key === 'Escape') fermer();
+      if (e.key === 'ArrowLeft') lb.querySelector('.lb-prev').click();
+      if (e.key === 'ArrowRight') lb.querySelector('.lb-next').click();
+    });
+  }
+  document.querySelectorAll('.thumb[data-full]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (!lb) creer();
+      var groupe = b.closest('.thumbs');
+      liste = Array.prototype.map.call((groupe || document).querySelectorAll('.thumb[data-full]'), function (x) { return x.getAttribute('data-full'); });
+      pos = Math.max(0, liste.indexOf(b.getAttribute('data-full')));
+      montrer(); lb.hidden = false; document.body.style.overflow = 'hidden';
+      lb.querySelector('.lb-close').focus();
+    });
+  });
 })();

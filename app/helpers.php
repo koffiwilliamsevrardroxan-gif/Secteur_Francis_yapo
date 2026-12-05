@@ -392,7 +392,7 @@ function paroisses(): array
     return all('SELECT * FROM paroisses ORDER BY ordre, nom');
 }
 
-const VERSION_BASE = 2;
+const VERSION_BASE = 3;
 
 /** Met à jour la base d’un site déjà installé (nouvelles tables), une seule fois. */
 function migrer_base(): void
@@ -405,6 +405,12 @@ function migrer_base(): void
         foreach (array_filter(array_map('trim', explode(';', $sql))) as $stmt) {
             if (preg_match('/^(--[^\n]*\n?\s*)*$/', $stmt)) continue;
             db()->exec($stmt);
+        }
+        foreach (['comptes_rendus', 'cahiers'] as $t) {
+            $cols = array_column(all("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?", [$t]), 'COLUMN_NAME');
+            if (!in_array('statut', $cols, true)) db()->exec("ALTER TABLE $t ADD COLUMN statut ENUM('en_attente','approuve','rejete') NOT NULL DEFAULT 'en_attente'");
+            if (!in_array('commentaire_suivi', $cols, true)) db()->exec("ALTER TABLE $t ADD COLUMN commentaire_suivi TEXT NULL");
+            if (!in_array('decide_le', $cols, true)) db()->exec("ALTER TABLE $t ADD COLUMN decide_le DATETIME NULL");
         }
         if (!reglage('cahier_debut')) {
             // Le suivi du cahier commence au prochain samedi : personne n’est bloqué d’office.

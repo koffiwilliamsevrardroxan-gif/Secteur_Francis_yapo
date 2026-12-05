@@ -19,7 +19,7 @@ if (is_post()) {
         $n = enregistrer_photos('photos', 'cr', $id, 'comptes-rendus');
         db()->commit();
         journal('Formateurs ' . $p['code'], 'compte rendu envoyé', $titre . " · $n photo(s)");
-        flash("Compte rendu envoyé à l’administrateur ($n photo(s)).");
+        flash("Compte rendu envoyé au responsable du suivi ($n photo(s)).");
     } catch (Throwable $e) {
         if (db()->inTransaction()) db()->rollBack();
         flash($e->getMessage(), 'err');
@@ -34,7 +34,7 @@ page_header('Comptes rendus d’activité', ['zone' => 'formateur', 'actif' => '
   <div class="page-title" style="margin:0">
     <span class="kicker">Activités de la paroisse</span>
     <h1>Comptes rendus d’activité</h1>
-    <p>Signalez à l’administrateur chaque activité réalisée (messe, récollection, sortie, formation…) avec une ou plusieurs photos. Les comptes rendus restent archivés ici.</p>
+    <p>Signalez au responsable du suivi chaque activité réalisée (messe, récollection, sortie, formation…) avec une ou plusieurs photos. Les comptes rendus restent archivés ici.</p>
   </div>
   <form method="post" enctype="multipart/form-data" class="card stack">
     <?= csrf_field() ?>
@@ -46,7 +46,7 @@ page_header('Comptes rendus d’activité', ['zone' => 'formateur', 'actif' => '
     </div>
     <div class="field"><label for="de">Ce qui s’est passé</label><textarea id="de" name="description" rows="3" placeholder="Nombre de servants présents, déroulement, remarques…"></textarea></div>
     <label class="drop"><?= icone('photo', 28) ?><span>Photos de l’activité (une ou plusieurs)</span><input type="file" name="photos[]" accept="image/*" multiple></label>
-    <div><button class="btn"><?= icone('envoyer', 18) ?> Envoyer à l’administrateur</button></div>
+    <div><button class="btn"><?= icone('envoyer', 18) ?> Envoyer au responsable du suivi</button></div>
   </form>
 
   <section class="stack">
@@ -55,13 +55,14 @@ page_header('Comptes rendus d’activité', ['zone' => 'formateur', 'actif' => '
     <div class="grid g3">
       <?php foreach ($liste as $c): $ph = photos_de('cr', (int)$c['id']); ?>
         <article class="news">
-          <div class="news-img"><?php if ($ph): ?><img src="<?= e(photo_url($ph[0]['fichier'], 'comptes-rendus')) ?>" alt=""><?php else: ?><?= icone('photo', 36) ?><?php endif; ?><span class="pill <?= $c['lu_le'] ? 'pill-ok' : 'pill-info' ?>"><?= $c['lu_le'] ? 'Vu par l’administrateur' : 'Envoyé' ?></span></div>
+          <div class="news-img"><?php if ($ph): ?><img src="<?= e(photo_url($ph[0]['fichier'], 'comptes-rendus')) ?>" alt=""><?php else: ?><?= icone('photo', 36) ?><?php endif; ?><span class="pill <?= ['en_attente' => 'pill-info', 'approuve' => 'pill-ok', 'rejete' => 'pill-err'][$c['statut']] ?>"><?= ['en_attente' => $c['lu_le'] ? 'Vu, en attente' : 'Envoyé', 'approuve' => 'Approuvé', 'rejete' => 'Rejeté'][$c['statut']] ?></span></div>
           <div class="news-body">
             <span class="news-date"><?= icone('calendrier', 14) ?> <?= e(date_longue($c['date_activite'])) ?></span>
             <h3><?= e($c['titre']) ?></h3>
             <?php if ($c['lieu']): ?><span class="muted small"><?= e($c['lieu']) ?></span><?php endif; ?>
             <?php if ($c['description']): ?><p class="small" style="color:var(--ink-2)"><?= nl2br(e($c['description'])) ?></p><?php endif; ?>
-            <?php if (count($ph) > 1): ?><div class="row" style="gap:6px"><?php foreach (array_slice($ph, 1) as $x): ?><a href="<?= e(photo_url($x['fichier'], 'comptes-rendus')) ?>" target="_blank" rel="noopener"><img src="<?= e(photo_url($x['fichier'], 'comptes-rendus')) ?>" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:8px"></a><?php endforeach; ?></div><?php endif; ?>
+            <?php if ($ph): ?><div class="thumbs"><?php foreach ($ph as $x): ?><button type="button" class="thumb" data-full="<?= e(photo_url($x['fichier'], 'comptes-rendus')) ?>" aria-label="Agrandir"><img src="<?= e(photo_url($x['fichier'], 'comptes-rendus')) ?>" alt=""></button><?php endforeach; ?></div><?php endif; ?>
+            <?php if ($c['commentaire_suivi']): ?><div class="notice <?= $c['statut'] === 'rejete' ? 'warn' : 'ok' ?>" style="padding:10px 12px"><div class="small"><strong>Responsable du suivi :</strong> « <?= e($c['commentaire_suivi']) ?> »</div></div><?php endif; ?>
           </div>
         </article>
       <?php endforeach; ?>

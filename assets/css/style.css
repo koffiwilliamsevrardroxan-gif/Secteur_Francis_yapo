@@ -320,3 +320,19 @@ button.step[disabled] { cursor: not-allowed; }
   .topbar, .footer, .no-print, .flashes { display: none !important; }
   body { background: #fff; }
 }
+
+/* ---------- Vignettes et plein écran ---------- */
+.thumbs { display: flex; flex-wrap: wrap; gap: 6px; }
+.thumb { width: 72px; height: 72px; padding: 0; border: 2px solid var(--line); border-radius: 10px; overflow: hidden; cursor: zoom-in; background: var(--sky-100); }
+.thumb:hover { border-color: var(--blue-500); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.lightbox { position: fixed; inset: 0; z-index: 200; background: rgba(4, 12, 24, .94); display: flex; align-items: center; justify-content: center; padding: 56px 64px; }
+.lightbox[hidden] { display: none; }
+.lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+.lightbox button { position: absolute; width: 52px; height: 52px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .14); color: #fff; font-size: 34px; line-height: 1; cursor: pointer; }
+.lightbox button:hover { background: rgba(255, 255, 255, .28); }
+.lb-close { top: 14px; right: 14px; }
+.lb-prev { left: 10px; top: 50%; transform: translateY(-50%); }
+.lb-next { right: 10px; top: 50%; transform: translateY(-50%); }
+.lb-count { position: absolute; bottom: 16px; left: 0; right: 0; text-align: center; color: #D6E8FA; font-weight: 600; }
+@media (max-width: 640px) { .lightbox { padding: 60px 8px; } .lb-prev, .lb-next { top: auto; bottom: 12px; transform: none; } }

@@ -49,7 +49,12 @@ function samedis_paroisse(int $pid, int $limite = 0): array
     for (; date('Y-m-d', $d) <= min($auj, $fin); $d += 7 * 86400) {
         $sam = date('Y-m-d', $d);
         $limiteEnvoi = date('Y-m-d', $d + DELAI_CAHIER_JOURS * 86400);
-        if (isset($envois[$sam])) $etat = 'envoye';
+        $c = $envois[$sam] ?? null;
+        if ($c && $c['statut'] === 'rejete') {
+            // Cahier rejeté : 7 jours pour le renvoyer, sinon blocage
+            $limiteEnvoi = date('Y-m-d', strtotime((string)$c['decide_le']) + DELAI_CAHIER_JOURS * 86400);
+            $etat = $auj <= $limiteEnvoi ? 'rejete' : 'bloquant';
+        } elseif ($c) $etat = 'envoye';
         elseif (isset($libres[$sam])) $etat = 'libre';
         elseif ($auj === $sam) $etat = 'aujourdhui';
         elseif ($auj <= $limiteEnvoi) $etat = 'retard';
@@ -84,6 +89,11 @@ function rappel_cahier(int $pid): ?array
     $bloq = array_filter($s, fn($x) => $x['etat'] === 'bloquant');
     if ($bloq) {
         return ['err', 'Espace des notes bloqué : la photo du cahier de suivi du ' . implode(', ', array_map(fn($x) => date_fr($x['samedi']), $bloq)) . ' n’a pas été envoyée. Envoyez-la pour tout débloquer.'];
+    }
+    $rej = array_filter($s, fn($x) => $x['etat'] === 'rejete');
+    if ($rej) {
+        $x = reset($rej);
+        return ['warn', 'Cahier du samedi ' . date_fr($x['samedi']) . ' rejeté par le responsable du suivi : « ' . trim((string)$x['cahier']['commentaire_suivi']) . ' ». Renvoyez-le avant le ' . date_fr($x['limite']) . ', sinon l’espace des notes sera bloqué.'];
     }
     $ret = array_filter($s, fn($x) => $x['etat'] === 'retard');
     if ($ret) {
