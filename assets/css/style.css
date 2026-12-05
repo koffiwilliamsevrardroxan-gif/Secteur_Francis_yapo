@@ -84,6 +84,7 @@ p { margin: 0; }
 }
 .subbar { background: var(--navy-900); border-top: 1px solid rgba(255, 255, 255, .06); }
 .subbar-admin { background: #1D1405; }
+.subbar-suivi { background: #052E2B; }
 .subbar-in { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; padding: 8px 20px; font-size: .9rem; color: #C9DDF2; }
 .subbar-in span { display: inline-flex; align-items: center; gap: 8px; }
 .subbar nav { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }

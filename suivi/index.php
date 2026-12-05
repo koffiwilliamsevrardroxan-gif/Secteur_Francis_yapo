@@ -1,28 +1,13 @@
 <?php
 declare(strict_types=1);
 require dirname(__DIR__) . '/app/bootstrap.php';
-exiger_admin();
+exiger_suivi();
 
 if (is_post()) {
     require_post();
     $a = post('action');
     if ($a === 'cr_vu') {
         q('UPDATE comptes_rendus SET lu_le = COALESCE(lu_le, ?) WHERE id = ?', [now(), (int)post('id')]);
-    } elseif ($a === 'cr_publier') {
-        $c = one('SELECT c.*, p.nom AS paroisse FROM comptes_rendus c JOIN paroisses p ON p.id = c.paroisse_id WHERE c.id = ?', [(int)post('id')]);
-        if ($c) {
-            $img = null;
-            $ph = photos_de('cr', (int)$c['id']);
-            if ($ph) {
-                $src = ROOT_DIR . '/uploads/comptes-rendus/' . $ph[0]['fichier'];
-                $img = bin2hex(random_bytes(12)) . '.' . pathinfo($src, PATHINFO_EXTENSION);
-                if (!@copy($src, ROOT_DIR . '/uploads/nouvelles/' . $img)) $img = null;
-            }
-            q("INSERT INTO nouvelles (titre, date_evt, lieu, type, description, image, statut, cree_le) VALUES (?, ?, ?, 'realisee', ?, ?, 'en_ligne', ?)",
-                [$c['titre'], $c['date_activite'], trim(($c['lieu'] ? $c['lieu'] . ' · ' : '') . 'Paroisse ' . $c['paroisse']), $c['description'], $img, now()]);
-            q('UPDATE comptes_rendus SET lu_le = COALESCE(lu_le, ?) WHERE id = ?', [now(), $c['id']]);
-            flash('Compte rendu publié dans les Nouvelles du site.');
-        }
     } elseif ($a === 'cahier_vu') {
         q('UPDATE cahiers SET lu_le = COALESCE(lu_le, ?) WHERE id = ?', [now(), (int)post('id')]);
     } elseif ($a === 'tout_vu') {
@@ -46,7 +31,7 @@ if (is_post()) {
             flash('Date de début du suivi enregistrée.');
         }
     }
-    redirect('admin/suivi.php' . (post('ancre') ? '#' . post('ancre') : ''));
+    redirect('suivi/index.php' . (post('ancre') ? '#' . post('ancre') : ''));
 }
 
 $par = paroisses();
@@ -67,17 +52,17 @@ foreach ($par as $p) {
 krsort($colonnes);
 $colonnes = array_slice(array_keys($colonnes), 0, 6);
 
-page_header('Cahiers et comptes rendus', ['zone' => 'admin']);
+page_header('Suivi des paroisses', ['zone' => 'suivi']);
 ?>
 <main class="wrap section stack" style="gap:24px">
   <div class="row between" style="align-items:flex-end">
-    <div class="page-title" style="margin:0"><span class="kicker">Suivi des paroisses</span><h1>Cahiers de suivi et comptes rendus</h1><p>Chaque samedi, chaque paroisse envoie la photo de son cahier de suivi. Sans envoi avant le samedi suivant, son espace des notes est bloqué automatiquement.</p></div>
+    <div class="page-title" style="margin:0"><span class="kicker">Espace suivi · <?= e(suivi_nom()) ?></span><h1>Cahiers de suivi et comptes rendus</h1><p>Chaque samedi, chaque paroisse envoie la photo de son cahier de suivi. Sans envoi avant le samedi suivant, son espace des notes est bloqué automatiquement.</p></div>
     <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="tout_vu"><button class="btn btn-ghost btn-sm"><?= icone('check', 16) ?> Tout marquer comme vu</button></form>
   </div>
 
   <?php if ($voir): ?>
   <section class="card stack" id="voir">
-    <div class="row between"><h2>Cahier du <?= e(date_longue($voir['samedi'])) ?> · <?= e($voir['paroisse']) ?></h2><a class="btn btn-ghost btn-sm" href="<?= e(url('admin/suivi.php')) ?>">Fermer</a></div>
+    <div class="row between"><h2>Cahier du <?= e(date_longue($voir['samedi'])) ?> · <?= e($voir['paroisse']) ?></h2><a class="btn btn-ghost btn-sm" href="<?= e(url('suivi/index.php')) ?>">Fermer</a></div>
     <p class="muted small">Envoyé le <?= e(date_fr($voir['cree_le'], true)) ?></p>
     <?php if ($voir['commentaire']): ?><p><?= nl2br(e($voir['commentaire'])) ?></p><?php endif; ?>
     <div class="gallery"><?php foreach (photos_de('cahier', (int)$voir['id']) as $ph): ?><figure><a href="<?= e(photo_url($ph['fichier'], 'cahiers')) ?>" target="_blank" rel="noopener"><img src="<?= e(photo_url($ph['fichier'], 'cahiers')) ?>" alt="Photo du cahier"></a></figure><?php endforeach; ?></div>
@@ -113,7 +98,6 @@ page_header('Cahiers et comptes rendus', ['zone' => 'admin']);
             <?php if (count($ph) > 1): ?><div class="row" style="gap:6px"><?php foreach (array_slice($ph, 1) as $x): ?><a href="<?= e(photo_url($x['fichier'], 'comptes-rendus')) ?>" target="_blank" rel="noopener"><img src="<?= e(photo_url($x['fichier'], 'comptes-rendus')) ?>" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:8px"></a><?php endforeach; ?></div><?php endif; ?>
             <div class="row" style="gap:6px;margin-top:6px">
               <?php if (!$c['lu_le']): ?><form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="cr_vu"><input type="hidden" name="ancre" value="cr"><input type="hidden" name="id" value="<?= (int)$c['id'] ?>"><button class="btn btn-ghost btn-sm">Marquer comme vu</button></form><?php endif; ?>
-              <form method="post" data-confirm="Publier ce compte rendu dans les Nouvelles (visible par tous) ?"><?= csrf_field() ?><input type="hidden" name="action" value="cr_publier"><input type="hidden" name="id" value="<?= (int)$c['id'] ?>"><button class="btn btn-sm">Publier dans Nouvelles</button></form>
             </div>
           </div>
         </article>

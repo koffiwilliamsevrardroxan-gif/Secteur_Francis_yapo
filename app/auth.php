@@ -111,3 +111,23 @@ function exiger_admin(): void
         redirect('admin/connexion.php');
     }
 }
+
+/* ---------- Espace « Suivi des paroisses » (code à part, délégable) ---------- */
+
+function suivi_connecte(): bool
+{
+    $h = (string)reglage('suivi_code_hash', '');
+    return $h !== '' && ($_SESSION['suivi'] ?? '') === substr($h, -16);
+}
+
+function exiger_suivi(): void
+{
+    if (!suivi_connecte()) {
+        redirect('suivi/connexion.php');
+    }
+}
+
+function suivi_nom(): string
+{
+    return (string)(reglage('suivi_nom', '') ?: 'Responsable du suivi');
+}

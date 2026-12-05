@@ -33,6 +33,11 @@ if (is_post()) {
                 q('DELETE FROM galerie WHERE id = ?', [$ph['id']]);
                 flash('Photo retirée.');
             }
+        } elseif ($a === 'suivi_code') {
+            if (strlen(post('code')) < 6) throw new RuntimeException('Le code de l’espace suivi doit contenir au moins 6 caractères.');
+            set_reglage('suivi_code_hash', password_hash(post('code'), PASSWORD_DEFAULT));
+            journal('Administrateur', 'code de l’espace suivi défini');
+            flash('Code de l’espace suivi enregistré. Transmettez-le à la personne chargée du suivi.');
         } elseif ($a === 'mdp') {
             if (!password_verify(post('actuel'), (string)reglage('admin_mdp_hash'))) throw new RuntimeException('Mot de passe actuel incorrect.');
             if (strlen(post('nouveau')) < 8) throw new RuntimeException('Le nouveau mot de passe doit contenir au moins 8 caractères.');
@@ -107,6 +112,15 @@ page_header('Réglages', ['zone' => 'admin']);
       <div class="field" style="flex:1 1 240px"><label for="as">Aumônier sectoriel</label><input id="as" name="aumonier" value="<?= e((string)reglage('nom_aumonier_sectoriel', '')) ?>"></div>
       <div class="field" style="flex:1 1 240px"><label for="fs">Formateur sectoriel</label><input id="fs" name="formateur" value="<?= e((string)reglage('nom_formateur_sectoriel', '')) ?>"></div>
       <button class="btn">Enregistrer</button>
+    </div>
+  </form>
+
+  <form method="post" class="card stack">
+    <?= csrf_field() ?><input type="hidden" name="action" value="suivi_code">
+    <div><h2>Espace « Suivi des paroisses »</h2><p class="muted small">Espace à part, hors administration : cahiers du samedi, comptes rendus d’activité, samedis sans séance. On y entre par <a href="<?= e(url('suivi/connexion.php')) ?>"><?= e(url('suivi/connexion.php')) ?></a> avec son propre code, que vous pouvez confier à quelqu’un. <?= reglage('suivi_code_hash') ? 'Responsable actuel : <strong>' . e(suivi_nom()) . '</strong>.' : '<strong>Pas encore de code : définissez-le ici.</strong>' ?></p></div>
+    <div class="row" style="align-items:flex-end">
+      <div class="field" style="flex:1 1 240px"><label for="sc"><?= reglage('suivi_code_hash') ? 'Nouveau code (remplace l’ancien)' : 'Code de l’espace suivi' ?> — 6 caractères minimum</label><input id="sc" name="code" minlength="6" required autocomplete="off"></div>
+      <button class="btn">Enregistrer le code</button>
     </div>
   </form>
 

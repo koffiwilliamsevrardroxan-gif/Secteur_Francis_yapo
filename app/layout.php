@@ -93,12 +93,22 @@ function page_header(string $titre, array $o = []): void
     <span><?= icone('utilisateur', 16) ?> Espace membre · <strong><?= e($m['nom'] . ' ' . $m['prenoms']) ?></strong></span>
     <nav aria-label="Espace membre"><form method="post" action="<?= e(url('deconnexion.php')) ?>"><?= csrf_field() ?><button class="link">Déconnexion</button></form></nav>
   </div></div>
+  <?php elseif ($zone === 'suivi' && suivi_connecte()): ?>
+  <div class="subbar subbar-suivi"><div class="wrap subbar-in">
+    <span><?= icone('photo', 16) ?> Espace suivi des paroisses · <strong><?= e(suivi_nom()) ?></strong></span>
+    <nav aria-label="Espace suivi">
+      <a href="<?= e(url('suivi/index.php#cahiers')) ?>">Cahiers du samedi</a>
+      <a href="<?= e(url('suivi/index.php#cr')) ?>">Comptes rendus</a>
+      <a href="<?= e(url('suivi/index.php#libres')) ?>">Samedis sans séance</a>
+      <a href="<?= e(url('suivi/profil.php')) ?>">Mon profil</a>
+      <form method="post" action="<?= e(url('suivi/deconnexion.php')) ?>"><?= csrf_field() ?><button class="link">Déconnexion</button></form>
+    </nav>
+  </div></div>
   <?php elseif ($zone === 'admin' && admin_connecte()): ?>
   <div class="subbar subbar-admin"><div class="wrap subbar-in">
     <span><?= icone('cle', 16) ?> Administration du secteur</span>
     <nav aria-label="Administration">
       <a href="<?= e(url('admin/index.php')) ?>">Tableau de bord</a>
-      <a href="<?= e(url('admin/suivi.php')) ?>">Cahiers et comptes rendus</a>
       <a href="<?= e(url('admin/publications.php')) ?>">Publications</a>
       <a href="<?= e(url('admin/bilan.php')) ?>">Bilan</a>
       <a href="<?= e(url('admin/exports.php')) ?>">Impressions et exports</a>
@@ -147,6 +157,7 @@ function page_footer(): void
       <a href="<?= e(url('membre.php')) ?>">Espace membre</a>
       <a href="<?= e(url('classement.php')) ?>">Classement général</a>
       <a href="<?= e(url('tableau-honneur.php')) ?>">Tableau d’honneur</a>
+      <a href="<?= e(url('suivi/connexion.php')) ?>" style="opacity:.7">Espace suivi (accès par code)</a>
     </nav>
     <div class="footer-col">
       <strong>Contact</strong>

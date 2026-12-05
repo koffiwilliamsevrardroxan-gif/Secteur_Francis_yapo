@@ -60,6 +60,8 @@ if (!$deja && is_post()) {
         $annee = $debut . '-' . ($debut + 1);
         q('INSERT IGNORE INTO semestres (annee, numero, date_debut, date_fin, statut) VALUES (?, 1, ?, ?, ?)', [$annee, "$debut-10-01", ($debut + 1) . '-02-28', 'a_venir']);
         q('INSERT IGNORE INTO semestres (annee, numero, date_debut, date_fin, statut) VALUES (?, 2, ?, ?, ?)', [$annee, ($debut + 1) . '-03-01', ($debut + 1) . '-07-31', 'a_venir']);
+        $codeSuivi = mdp_aleatoire(8);
+        set_reglage('suivi_code_hash', password_hash($codeSuivi, PASSWORD_DEFAULT));
         $cle = bin2hex(random_bytes(24));
         set_reglage('admin_mdp_hash', password_hash($mdp, PASSWORD_DEFAULT));
         set_reglage('admin_cle_hash', hash('sha256', $cle));
@@ -70,7 +72,7 @@ if (!$deja && is_post()) {
         maintenance_automatique();
         $scheme = IS_HTTPS ? 'https' : 'http';
         $lien = $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'votre-site') . url('admin/acces.php?cle=' . $cle);
-        $resultat = ['lien' => $lien, 'mdps' => $mdps];
+        $resultat = ['lien' => $lien, 'mdps' => $mdps, 'suivi' => $codeSuivi, 'suivi_url' => $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'votre-site') . url('suivi/connexion.php')];
     }
 }
 ?><!doctype html>
@@ -105,6 +107,11 @@ if (!$deja && is_post()) {
         <tr><td><?= e($n) ?></td><td class="code"><?= e($c) ?></td><td class="code"><?= e($p) ?></td></tr>
       <?php endforeach; ?>
       </tbody></table></div>
+    </div>
+    <div class="card stack">
+      <h2>3. Code de l’espace « Suivi des paroisses »</h2>
+      <p>Pour recevoir les cahiers du samedi et les comptes rendus des paroisses, hors administration. Vous pouvez confier ce code à une autre personne ; il se change dans son profil.</p>
+      <p>Adresse : <span class="code"><?= e($resultat['suivi_url']) ?></span><br>Code : <span class="code" style="font-size:1.2rem"><?= e($resultat['suivi']) ?></span></p>
     </div>
     <p><a class="btn" href="<?= e(url('index.php')) ?>">Ouvrir le site</a></p>
   </div>
