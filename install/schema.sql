@@ -1,0 +1,144 @@
+-- Schéma MySQL / MariaDB — Coordination sectorielle des servants de messe
+-- Encodage : utf8mb4
+
+CREATE TABLE IF NOT EXISTS reglages (
+  cle VARCHAR(64) NOT NULL PRIMARY KEY,
+  valeur TEXT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS paroisses (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  nom VARCHAR(150) NOT NULL,
+  code CHAR(3) NOT NULL,
+  photo VARCHAR(120) NULL,
+  aumonier VARCHAR(120) NULL,
+  mdp_hash VARCHAR(255) NOT NULL,
+  mdp_change_le DATETIME NULL,
+  ordre INT NOT NULL DEFAULT 0,
+  UNIQUE KEY uq_paroisse_code (code),
+  UNIQUE KEY uq_paroisse_nom (nom)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS semestres (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  annee VARCHAR(9) NOT NULL,
+  numero TINYINT NOT NULL,
+  date_debut DATE NOT NULL,
+  date_fin DATE NOT NULL,
+  statut ENUM('a_venir','en_cours','cloture') NOT NULL DEFAULT 'a_venir',
+  cloture_le DATETIME NULL,
+  UNIQUE KEY uq_semestre (annee, numero)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS membres (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  paroisse_id INT UNSIGNED NOT NULL,
+  niveau ENUM('N1P','N1A','N2','N3') NOT NULL,
+  nom VARCHAR(80) NOT NULL,
+  prenoms VARCHAR(120) NOT NULL DEFAULT '',
+  identifiant VARCHAR(16) NOT NULL,
+  statut ENUM('actif','renvoye','retire') NOT NULL DEFAULT 'actif',
+  cree_le DATETIME NOT NULL,
+  UNIQUE KEY uq_identifiant (identifiant),
+  KEY k_membre_paroisse (paroisse_id, niveau, statut),
+  CONSTRAINT fk_membre_paroisse FOREIGN KEY (paroisse_id) REFERENCES paroisses(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS notes (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  membre_id INT UNSIGNED NOT NULL,
+  semestre_id INT UNSIGNED NOT NULL,
+  type ENUM('I','D') NOT NULL,
+  numero TINYINT NOT NULL,
+  valeur DECIMAL(4,2) NULL,
+  absent TINYINT(1) NOT NULL DEFAULT 0,
+  absent_le DATE NULL,
+  saisie_le DATETIME NOT NULL,
+  UNIQUE KEY uq_note (membre_id, semestre_id, type, numero),
+  KEY k_note_semestre (semestre_id),
+  CONSTRAINT fk_note_membre FOREIGN KEY (membre_id) REFERENCES membres(id) ON DELETE CASCADE,
+  CONSTRAINT fk_note_semestre FOREIGN KEY (semestre_id) REFERENCES semestres(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS niveaux_etat (
+  paroisse_id INT UNSIGNED NOT NULL,
+  niveau ENUM('N1P','N1A','N2','N3') NOT NULL,
+  semestre_id INT UNSIGNED NOT NULL,
+  etat ENUM('saisie','enregistre','valide','envoye') NOT NULL DEFAULT 'saisie',
+  maj_le DATETIME NOT NULL,
+  PRIMARY KEY (paroisse_id, niveau, semestre_id),
+  CONSTRAINT fk_etat_paroisse FOREIGN KEY (paroisse_id) REFERENCES paroisses(id) ON DELETE CASCADE,
+  CONSTRAINT fk_etat_semestre FOREIGN KEY (semestre_id) REFERENCES semestres(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS rattrapages (
+  membre_id INT UNSIGNED NOT NULL,
+  annee VARCHAR(9) NOT NULL,
+  note DECIMAL(4,2) NOT NULL,
+  saisie_le DATETIME NOT NULL,
+  PRIMARY KEY (membre_id, annee),
+  CONSTRAINT fk_rattrapage_membre FOREIGN KEY (membre_id) REFERENCES membres(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS publications (
+  semestre_id INT UNSIGNED NOT NULL,
+  type ENUM('general','honneur','renvois') NOT NULL,
+  publie_le DATETIME NOT NULL,
+  PRIMARY KEY (semestre_id, type)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS renvois (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  membre_id INT UNSIGNED NOT NULL,
+  motif VARCHAR(80) NOT NULL,
+  observation TEXT NULL,
+  date_renvoi DATE NOT NULL,
+  propose_le DATETIME NOT NULL,
+  statut ENUM('propose','valide','refuse') NOT NULL DEFAULT 'propose',
+  valide_le DATETIME NULL,
+  CONSTRAINT fk_renvoi_membre FOREIGN KEY (membre_id) REFERENCES membres(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS nouvelles (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  titre VARCHAR(200) NOT NULL,
+  date_evt DATE NOT NULL,
+  lieu VARCHAR(200) NULL,
+  type ENUM('a_venir','realisee','annonce') NOT NULL DEFAULT 'a_venir',
+  description TEXT NULL,
+  image VARCHAR(120) NULL,
+  statut ENUM('brouillon','en_ligne') NOT NULL DEFAULT 'en_ligne',
+  cree_le DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS galerie (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  fichier VARCHAR(120) NOT NULL,
+  legende VARCHAR(150) NULL,
+  cree_le DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS admin_appareils (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  jeton_hash CHAR(64) NOT NULL,
+  nom VARCHAR(150) NOT NULL,
+  reconnu_le DATETIME NOT NULL,
+  derniere_visite DATETIME NOT NULL,
+  UNIQUE KEY uq_jeton (jeton_hash)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS echecs_connexion (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  cle VARCHAR(100) NOT NULL,
+  quand DATETIME NOT NULL,
+  KEY k_echec (cle, quand)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS journal (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  quand DATETIME NOT NULL,
+  qui VARCHAR(120) NOT NULL,
+  action VARCHAR(80) NOT NULL,
+  details TEXT NULL,
+  KEY k_journal_quand (quand)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

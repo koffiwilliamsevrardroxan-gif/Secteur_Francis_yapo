@@ -1,0 +1,121 @@
+<?php
+declare(strict_types=1);
+define('SKIP_MAINTENANCE', true);
+require __DIR__ . '/app/bootstrap.php';
+
+$deja = false;
+try {
+    $deja = (bool)val("SELECT valeur FROM reglages WHERE cle = 'installe'");
+} catch (Throwable $e) {
+    $deja = false;
+}
+
+$PAROISSES = [
+    ['CHA', 'Saint-Charles-Borromée d’Adzopé'],
+    ['MAI', 'Sainte-Marie d’Adzopé'],
+    ['MAR', 'Saints-Martyrs de l’Ouganda d’Adzopé'],
+    ['JEA', 'Saint-Jean-Paul II d’Adzopé'],
+    ['MIC', 'Saint-Michel-Archange de Yakassé-Attobrou'],
+    ['PAU', 'Saint-Paul de Biéby'],
+    ['JOS', 'Saint-Joseph Époux d’Assikoi'],
+    ['THE', 'Sainte-Thérèse d’Ananguié'],
+    ['JAC', 'Saint-Jacques de Moapé'],
+    ['IMM', 'Immaculée Conception d’Institut'],
+];
+
+function mdp_aleatoire(int $n = 10): string
+{
+    $c = 'abcdefghjkmnpqrstuvwxyz23456789';
+    $s = '';
+    for ($i = 0; $i < $n; $i++) {
+        $s .= $c[random_int(0, strlen($c) - 1)];
+    }
+    return $s;
+}
+
+$resultat = null;
+$erreur = '';
+if (!$deja && is_post()) {
+    require_post();
+    $mdp = post('mdp');
+    if (strlen($mdp) < 8) {
+        $erreur = 'Le mot de passe administrateur doit contenir au moins 8 caractères.';
+    } elseif ($mdp !== post('mdp2')) {
+        $erreur = 'Les deux mots de passe ne correspondent pas.';
+    } else {
+        $sql = file_get_contents(__DIR__ . '/install/schema.sql');
+        foreach (array_filter(array_map('trim', explode(';', $sql))) as $stmt) {
+            if (preg_match('/^(--[^\n]*\n\s*)*$/', $stmt)) continue;
+            db()->exec($stmt);
+        }
+        $mdps = [];
+        $o = 0;
+        foreach ($PAROISSES as [$code, $nom]) {
+            $pw = mdp_aleatoire();
+            $mdps[] = [$nom, $code, $pw];
+            q('INSERT INTO paroisses (nom, code, mdp_hash, ordre) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE mdp_hash = VALUES(mdp_hash)', [$nom, $code, password_hash($pw, PASSWORD_DEFAULT), $o++]);
+        }
+        $y = (int)date('Y');
+        $debut = (int)date('n') >= 8 ? $y : $y - 1;
+        $annee = $debut . '-' . ($debut + 1);
+        q('INSERT IGNORE INTO semestres (annee, numero, date_debut, date_fin, statut) VALUES (?, 1, ?, ?, ?)', [$annee, "$debut-10-01", ($debut + 1) . '-02-28', 'a_venir']);
+        q('INSERT IGNORE INTO semestres (annee, numero, date_debut, date_fin, statut) VALUES (?, 2, ?, ?, ?)', [$annee, ($debut + 1) . '-03-01', ($debut + 1) . '-07-31', 'a_venir']);
+        $cle = bin2hex(random_bytes(24));
+        set_reglage('admin_mdp_hash', password_hash($mdp, PASSWORD_DEFAULT));
+        set_reglage('admin_cle_hash', hash('sha256', $cle));
+        set_reglage('accueil_texte', "La Coordination sectorielle des servants de messe rassemble les servants des dix paroisses du secteur Père Francis Yapo Yapo d’Adzopé, dans le diocèse d’Agboville. Elle accompagne chaque paroisse dans la formation des servants, organise des rencontres communes et veille à la qualité du service liturgique.\n\nLa formation se déroule en quatre niveaux, du Niveau 1 Préparatoire au Niveau 3. Chaque année compte deux semestres, avec interrogations et devoirs. Les meilleurs servants sont honorés au tableau d’honneur du secteur, et le parcours se termine par une attestation de fin de formation.");
+        set_reglage('installe', now());
+        maintenance_automatique();
+        $scheme = IS_HTTPS ? 'https' : 'http';
+        $lien = $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'votre-site') . url('admin/acces.php?cle=' . $cle);
+        $resultat = ['lien' => $lien, 'mdps' => $mdps];
+    }
+}
+?><!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installation du site</title>
+<link rel="stylesheet" href="<?= e(asset('assets/css/style.css')) ?>">
+</head>
+<body>
+<main class="wrap section" style="max-width:820px">
+  <div class="page-title">
+    <span class="kicker">Installation</span>
+    <h1>Servants de messe · Secteur Père Francis Yapo Yapo</h1>
+  </div>
+<?php if ($deja && !$resultat): ?>
+  <div class="notice ok"><div><strong>Le site est déjà installé.</strong> Supprimez le fichier <code>install.php</code> du serveur par sécurité.</div></div>
+<?php elseif ($resultat): ?>
+  <div class="stack">
+    <div class="notice warn"><div><strong>Notez tout ce qui suit maintenant : ces informations ne seront plus jamais affichées.</strong> Ensuite, supprimez le fichier <code>install.php</code> du serveur.</div></div>
+    <div class="card stack">
+      <h2>1. Votre clé secrète d’administrateur</h2>
+      <p>Ouvrez ce lien sur votre téléphone puis sur votre ordinateur : l’onglet « Administration » apparaîtra sur ces appareils. Ne le transmettez à personne.</p>
+      <p class="code" style="word-break:break-all;background:var(--sky-50);padding:12px;border-radius:10px"><?= e($resultat['lien']) ?></p>
+    </div>
+    <div class="card stack">
+      <h2>2. Mots de passe des formateurs (un par paroisse)</h2>
+      <p class="muted">À remettre aux formateurs de chaque paroisse. Ils pourront les changer.</p>
+      <div class="table-wrap"><table class="t"><thead><tr><th>Paroisse</th><th>Code</th><th>Mot de passe</th></tr></thead><tbody>
+      <?php foreach ($resultat['mdps'] as [$n, $c, $p]): ?>
+        <tr><td><?= e($n) ?></td><td class="code"><?= e($c) ?></td><td class="code"><?= e($p) ?></td></tr>
+      <?php endforeach; ?>
+      </tbody></table></div>
+    </div>
+    <p><a class="btn" href="<?= e(url('index.php')) ?>">Ouvrir le site</a></p>
+  </div>
+<?php else: ?>
+  <form method="post" class="card stack">
+    <?= csrf_field() ?>
+    <p>Cette page crée les tables de la base de données, les 10 paroisses et les 2 semestres de l’année. Choisissez le mot de passe administrateur.</p>
+    <?php if ($erreur): ?><div class="flash flash-err"><?= e($erreur) ?></div><?php endif; ?>
+    <div class="field"><label for="mdp">Mot de passe administrateur (8 caractères minimum)</label><input id="mdp" type="password" name="mdp" required minlength="8" autocomplete="new-password"></div>
+    <div class="field"><label for="mdp2">Confirmer le mot de passe</label><input id="mdp2" type="password" name="mdp2" required minlength="8" autocomplete="new-password"></div>
+    <div><button class="btn">Installer le site</button></div>
+  </form>
+<?php endif; ?>
+</main>
+</body>
+</html>

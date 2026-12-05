@@ -1,0 +1,6 @@
+app/config.php
+uploads/paroisses/*
+uploads/nouvelles/*
+uploads/galerie/*
+!uploads/*/.gitkeep
+.DS_Store

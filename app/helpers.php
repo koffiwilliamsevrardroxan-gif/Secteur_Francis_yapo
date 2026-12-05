@@ -1,0 +1,362 @@
+<?php
+declare(strict_types=1);
+
+const NIVEAUX = [
+    'N1P' => 'Niveau 1 Préparatoire',
+    'N1A' => 'Niveau 1 Ancienneté',
+    'N2'  => 'Niveau 2',
+    'N3'  => 'Niveau 3',
+];
+const NIVEAUX_COURTS = ['N1P' => 'N1 Prépa', 'N1A' => 'N1 Ancienneté', 'N2' => 'Niveau 2', 'N3' => 'Niveau 3'];
+const NB_INTERROS = 5;
+const NB_DEVOIRS = 4;
+const COEF_DEVOIR = 2;
+const VERROU_JOURS = 7;        // une note n’est plus modifiable 7 jours après sa saisie
+const RATTRAPAGE_JOURS = 14;   // un absent a 2 semaines pour rattraper, sinon 0
+const MOYENNE_PASSAGE = 11.0;
+
+const ETATS = [
+    'saisie' => ['Saisie en cours', 'warn'],
+    'enregistre' => ['Enregistré', 'info'],
+    'valide' => ['Validé', 'info'],
+    'envoye' => ['Envoyé aux membres', 'ok'],
+];
+
+function e($v): string
+{
+    return htmlspecialchars((string)($v ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function url(string $path = ''): string
+{
+    global $CONFIG;
+    $base = rtrim((string)($CONFIG['base_path'] ?? ''), '/');
+    return $base . '/' . ltrim($path, '/');
+}
+
+function asset(string $path): string
+{
+    $file = ROOT_DIR . '/' . ltrim($path, '/');
+    $v = is_file($file) ? (string)filemtime($file) : '1';
+    return url($path) . '?v=' . $v;
+}
+
+function redirect(string $path): never
+{
+    header('Location: ' . (str_starts_with($path, 'http') ? $path : url($path)));
+    exit;
+}
+
+function flash(string $msg, string $type = 'ok'): void
+{
+    $_SESSION['flash'][] = [$type, $msg];
+}
+
+function flashes(): array
+{
+    $f = $_SESSION['flash'] ?? [];
+    unset($_SESSION['flash']);
+    return $f;
+}
+
+function csrf_token(): string
+{
+    if (empty($_SESSION['csrf'])) {
+        $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf'];
+}
+
+function csrf_field(): string
+{
+    return '<input type="hidden" name="_csrf" value="' . e(csrf_token()) . '">';
+}
+
+function require_post(): void
+{
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !hash_equals(csrf_token(), (string)($_POST['_csrf'] ?? ''))) {
+        http_response_code(400);
+        exit('Requête invalide. Rechargez la page et réessayez.');
+    }
+}
+
+function is_post(): bool
+{
+    return $_SERVER['REQUEST_METHOD'] === 'POST';
+}
+
+function post(string $k, string $def = ''): string
+{
+    $v = $_POST[$k] ?? $def;
+    return is_string($v) ? trim($v) : $def;
+}
+
+function get(string $k, string $def = ''): string
+{
+    $v = $_GET[$k] ?? $def;
+    return is_string($v) ? trim($v) : $def;
+}
+
+function not_found(): never
+{
+    http_response_code(404);
+    page_header('Page introuvable');
+    echo '<main class="wrap section"><div class="empty"><h1>Page introuvable</h1><p>Cette page n’existe pas ou n’est plus disponible.</p><p><a class="btn" href="' . e(url('index.php')) . '">Retour à l’accueil</a></p></div></main>';
+    page_footer();
+    exit;
+}
+
+/* ---------- Formatage ---------- */
+
+function fmt_note(?float $n, int $dec = 2): string
+{
+    if ($n === null) {
+        return '—';
+    }
+    return number_format($n, $dec, ',', ' ');
+}
+
+function fmt_saisie(?float $n): string
+{
+    if ($n === null) {
+        return '';
+    }
+    $s = rtrim(rtrim(number_format($n, 2, ',', ''), '0'), ',');
+    return $s === '' ? '0' : $s;
+}
+
+function rang_label(?int $r, bool $exaequo = false): string
+{
+    if ($r === null) {
+        return 'NC';
+    }
+    return ($r === 1 ? '1er' : $r . 'e') . ($exaequo ? ' ex æquo' : '');
+}
+
+function mention(?float $m): string
+{
+    if ($m === null) {
+        return '—';
+    }
+    return $m >= 16 ? 'Très bien' : ($m >= 14 ? 'Bien' : ($m >= 12 ? 'Assez bien' : ($m >= 11 ? 'Passable' : 'Insuffisant')));
+}
+
+function date_fr(?string $d, bool $heure = false): string
+{
+    if (!$d) {
+        return '—';
+    }
+    $t = strtotime($d);
+    return $heure ? date('d/m/Y à H\hi', $t) : date('d/m/Y', $t);
+}
+
+function date_longue(?string $d): string
+{
+    if (!$d) {
+        return '';
+    }
+    $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    $t = strtotime($d);
+    return (int)date('j', $t) . ($d && date('j', $t) === '1' ? 'er' : '') . ' ' . $mois[(int)date('n', $t) - 1] . ' ' . date('Y', $t);
+}
+
+function parse_note(string $s): array
+{
+    $s = trim(str_replace(',', '.', $s));
+    if ($s === '') {
+        return ['ok' => true, 'vide' => true];
+    }
+    if (strtoupper($s) === 'ABS') {
+        return ['ok' => true, 'abs' => true];
+    }
+    if (!is_numeric($s)) {
+        return ['ok' => false];
+    }
+    $n = round((float)$s, 2);
+    if ($n < 0 || $n > 20) {
+        return ['ok' => false];
+    }
+    return ['ok' => true, 'val' => $n];
+}
+
+/* ---------- Texte ---------- */
+
+function sans_accents(string $s): string
+{
+    $t = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s);
+    return $t === false ? $s : $t;
+}
+
+function cle_nom(string $nom, string $prenoms): string
+{
+    $s = strtoupper(sans_accents($nom . ' ' . $prenoms));
+    return preg_replace('/[^A-Z]/', '', $s);
+}
+
+function majuscules(string $s): string
+{
+    return mb_strtoupper(trim(preg_replace('/\s+/', ' ', $s)));
+}
+
+function prenoms_propres(string $s): string
+{
+    $s = mb_strtolower(trim(preg_replace('/\s+/', ' ', $s)));
+    return preg_replace_callback('/(^|[\s\-’\'])(\p{L})/u', fn($m) => $m[1] . mb_strtoupper($m[2]), $s);
+}
+
+function niveau_depuis_texte(string $t): ?string
+{
+    $u = strtoupper(sans_accents($t));
+    $u = preg_replace('/\s+/', ' ', trim($u));
+    if ($u === '') {
+        return null;
+    }
+    if (in_array($u, ['N1P', 'N1A', 'N2', 'N3'], true)) {
+        return $u;
+    }
+    if (str_contains($u, 'PREP')) {
+        return 'N1P';
+    }
+    if (str_contains($u, 'ANC')) {
+        return 'N1A';
+    }
+    if (preg_match('/(^|[^0-9])3([^0-9]|$)/', $u) || str_contains($u, 'III')) {
+        return 'N3';
+    }
+    if (preg_match('/(^|[^0-9])2([^0-9]|$)/', $u) || str_contains($u, 'II')) {
+        return 'N2';
+    }
+    return null;
+}
+
+function generer_identifiant(string $code, string $nom, string $prenoms): string
+{
+    $n = preg_replace('/[^A-Z]/', '', strtoupper(sans_accents($nom)));
+    $p = preg_replace('/[^A-Z]/', '', strtoupper(sans_accents($prenoms)));
+    $base = strtoupper($code) . str_pad(substr($n, 0, 3), 3, 'X') . (substr($p, 0, 1) ?: 'X');
+    for ($i = 0; $i < 50; $i++) {
+        $id = $base . str_pad((string)random_int(0, 9999), 4, '0', STR_PAD_LEFT);
+        if (!val('SELECT 1 FROM membres WHERE identifiant = ?', [$id])) {
+            return $id;
+        }
+    }
+    throw new RuntimeException('Impossible de générer un identifiant unique.');
+}
+
+/* ---------- Envoi de fichiers ---------- */
+
+function enregistrer_image(array $f, string $dossier, int $maxMo = 5): ?string
+{
+    if (($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        return null;
+    }
+    if ($f['error'] !== UPLOAD_ERR_OK) {
+        throw new RuntimeException('Le fichier n’a pas pu être envoyé.');
+    }
+    if ($f['size'] > $maxMo * 1024 * 1024) {
+        throw new RuntimeException("L’image dépasse {$maxMo} Mo.");
+    }
+    $types = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);
+    if (!isset($types[$mime])) {
+        throw new RuntimeException('Formats acceptés : JPG, PNG ou WEBP.');
+    }
+    $nom = bin2hex(random_bytes(12)) . '.' . $types[$mime];
+    $dest = ROOT_DIR . '/uploads/' . $dossier . '/' . $nom;
+    if (!move_uploaded_file($f['tmp_name'], $dest)) {
+        throw new RuntimeException('Impossible d’enregistrer l’image.');
+    }
+    return $nom;
+}
+
+function fichiers_multiples(string $champ): array
+{
+    $out = [];
+    if (empty($_FILES[$champ]) || !is_array($_FILES[$champ]['name'])) {
+        return $out;
+    }
+    foreach ($_FILES[$champ]['name'] as $i => $n) {
+        $out[] = [
+            'name' => $n,
+            'type' => $_FILES[$champ]['type'][$i],
+            'tmp_name' => $_FILES[$champ]['tmp_name'][$i],
+            'error' => $_FILES[$champ]['error'][$i],
+            'size' => $_FILES[$champ]['size'][$i],
+        ];
+    }
+    return $out;
+}
+
+function photo_url(?string $fichier, string $dossier): ?string
+{
+    return $fichier ? url('uploads/' . $dossier . '/' . $fichier) : null;
+}
+
+/* ---------- Limitation des tentatives ---------- */
+
+function trop_de_tentatives(string $cle, int $max = 10, int $minutes = 15): bool
+{
+    q('DELETE FROM echecs_connexion WHERE quand < ?', [date('Y-m-d H:i:s', time() - 86400)]);
+    $n = (int)val('SELECT COUNT(*) FROM echecs_connexion WHERE cle = ? AND quand > ?', [$cle, date('Y-m-d H:i:s', time() - $minutes * 60)]);
+    return $n >= $max;
+}
+
+function noter_echec(string $cle): void
+{
+    q('INSERT INTO echecs_connexion (cle, quand) VALUES (?, ?)', [$cle, now()]);
+}
+
+function ip(): string
+{
+    return substr((string)($_SERVER['REMOTE_ADDR'] ?? '0'), 0, 60);
+}
+
+/* ---------- Semestres ---------- */
+
+function semestres(): array
+{
+    return all('SELECT * FROM semestres ORDER BY annee DESC, numero DESC');
+}
+
+function semestre(int $id): ?array
+{
+    return one('SELECT * FROM semestres WHERE id = ?', [$id]);
+}
+
+function semestre_courant(): ?array
+{
+    return one("SELECT * FROM semestres WHERE statut = 'en_cours' ORDER BY date_debut DESC LIMIT 1")
+        ?? one("SELECT * FROM semestres WHERE statut = 'cloture' ORDER BY date_fin DESC LIMIT 1")
+        ?? one('SELECT * FROM semestres ORDER BY date_debut LIMIT 1');
+}
+
+function semestre_label(array $s): string
+{
+    return 'Semestre ' . $s['numero'] . ' · ' . $s['annee'];
+}
+
+function paroisses(): array
+{
+    return all('SELECT * FROM paroisses ORDER BY ordre, nom');
+}
+
+/** Tâches automatiques : clôture à la date de fin, ouverture à la date de début, 0 après 2 semaines d’absence. */
+function maintenance_automatique(): void
+{
+    static $fait = false;
+    if ($fait) {
+        return;
+    }
+    $fait = true;
+    try {
+        $auj = date('Y-m-d');
+        q("UPDATE semestres SET statut = 'cloture', cloture_le = ? WHERE statut = 'en_cours' AND date_fin < ?", [now(), $auj]);
+        if (!val("SELECT 1 FROM semestres WHERE statut = 'en_cours'")) {
+            q("UPDATE semestres SET statut = 'en_cours' WHERE statut = 'a_venir' AND date_debut <= ? AND date_fin >= ? ORDER BY date_debut LIMIT 1", [$auj, $auj]);
+        }
+        $limite = date('Y-m-d', time() - RATTRAPAGE_JOURS * 86400);
+        q('UPDATE notes SET valeur = 0, absent = 0, saisie_le = ? WHERE absent = 1 AND absent_le < ?', [now(), $limite]);
+    } catch (Throwable $e) {
+        // base pas encore installée
+    }
+}

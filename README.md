@@ -1,0 +1,72 @@
+# Servants de messe — Secteur Père Francis Yapo Yapo d’Adzopé
+
+Site de la **Coordination sectorielle des servants de messe** (diocèse d’Agboville) :
+présentation du secteur, nouvelles, gestion des notes des 10 paroisses, classements,
+tableau d’honneur, bulletins, diplômes, badges et espace personnel de chaque servant.
+
+Technologie : **PHP 8.1+ et MySQL / MariaDB**, sans framework ni Composer.
+Il fonctionne sur un hébergement mutualisé classique (cPanel).
+
+---
+
+## 1. Installation chez l’hébergeur (environ 30 minutes)
+
+### Ce qu’il faut
+- Un hébergement avec **PHP 8.1 ou plus** et **MySQL** (Hostinger, LWS, o2switch, hébergeur local…).
+- Un nom de domaine, avec le **certificat HTTPS** activé (souvent gratuit : « SSL / Let’s Encrypt » dans cPanel).
+- Les extensions PHP `pdo_mysql`, `zip`, `mbstring`, `fileinfo` (activées par défaut presque partout).
+
+### Étapes
+1. **Créer la base de données** — cPanel › *Bases de données MySQL* :
+   créez une base, un utilisateur avec un mot de passe, et donnez à cet utilisateur **tous les privilèges** sur la base.
+   Notez : nom de la base, utilisateur, mot de passe.
+2. **Envoyer les fichiers** — téléchargez ce dépôt (bouton *Code › Download ZIP* sur GitHub),
+   puis dans cPanel › *Gestionnaire de fichiers* : envoyez le ZIP dans `public_html` et faites *Extraire*.
+   Les fichiers `index.php`, `install.php`, les dossiers `app`, `admin`… doivent être **directement** dans `public_html`.
+3. **Configurer** — dans le dossier `app`, copiez `config.sample.php` en `config.php`
+   et remplissez les 3 lignes MySQL (`db_name`, `db_user`, `db_pass`).
+   Si le site est dans un sous-dossier (ex. `monsite.ci/servants`), mettez `'base_path' => '/servants'`.
+4. **Installer** — ouvrez `https://votre-site/install.php`, choisissez le **mot de passe administrateur** et validez.
+   La page affiche **une seule fois** :
+   - votre **lien secret d’administrateur** ;
+   - le **mot de passe des formateurs de chaque paroisse**.
+   Recopiez tout, puis **supprimez le fichier `install.php`** du serveur.
+5. **Autoriser vos appareils** — ouvrez le lien secret sur votre téléphone puis sur votre ordinateur :
+   l’onglet doré **« Administration »** apparaît dans le menu, uniquement sur ces appareils.
+6. **Droits d’écriture** — le dossier `uploads` (et ses sous-dossiers) doit être accessible en écriture (permissions 755, parfois 775).
+
+---
+
+## 2. Qui fait quoi
+
+| Rôle | Accès | Actions |
+|---|---|---|
+| **Visiteur** | Libre | Accueil, Nouvelles, Paroisses, Classement général (3 premiers par niveau + classement des paroisses), Tableau d’honneur |
+| **Formateurs d’une paroisse** | Paroisses › leur paroisse › mot de passe commun | Importer la liste (Excel/CSV), ajouter/supprimer des membres, saisir les notes, **Enregistrer → Valider → Envoyer aux membres → Imprimer le classement → Imprimer les bulletins**, proposer un renvoi |
+| **Membre (servant)** | Menu *Membre* › identifiant unique (ex. `CHAKOUJ4827`) | Voir ses notes, sa moyenne, ses rangs ; imprimer son bulletin ; diplôme, badge et tableau d’honneur s’il est lauréat ; attestation en fin de Niveau 3 |
+| **Administrateur** | Onglet *Administration* (appareils autorisés) + mot de passe | Semestres (dates, clôture), suivi des paroisses, publications, bilan, impressions, exports Excel, nouvelles, page d’accueil, paroisses, signatures, clé secrète |
+
+## 3. Règles appliquées automatiquement
+- 5 interrogations (coef. 1) et 4 devoirs (coef. 2) au maximum. Moyenne = (Σ interros + 2 × Σ devoirs) ÷ (nb interros + 2 × nb devoirs).
+- Un niveau ne peut être **validé** que si **tous les membres ont le même nombre de notes**.
+- **Classé** à partir de 2 interrogations et 1 devoir ; **ex æquo** : même rang, ordre alphabétique.
+- **ABS** = absent : 2 semaines pour rattraper, sinon la note devient **0** automatiquement.
+- Une note est **verrouillée 7 jours** après sa saisie.
+- **Semestre** : ouvert automatiquement à sa date de début, **clôturé** à sa date de fin (ou par l’administrateur). Après clôture : plus aucune saisie ; les bulletins deviennent imprimables.
+- **Année** = 2 semestres. Moyenne annuelle = (S1 + S2) ÷ 2 ; **11** pour passer ; sinon **rattrapage** (sa note remplace la moyenne). Niveau 3 réussi → **attestation**.
+- Le classement d’une paroisse est **privé** (formateurs + espace de chaque membre). L’administrateur publie seul le classement général, le tableau d’honneur et la liste des renvoyés.
+- Identifiant d’un membre : code de la paroisse (3 lettres) + 3 lettres du nom + 1 lettre du prénom + 4 chiffres.
+
+## 4. Impression en PDF
+Les boutons « Imprimer » ouvrent une page A4 prête à imprimer. Cliquez sur
+**« Imprimer / Enregistrer en PDF »** puis choisissez **« Enregistrer au format PDF »** comme imprimante.
+
+## 5. Sauvegardes
+Activez la **sauvegarde automatique** proposée par l’hébergeur (base MySQL + dossier `uploads`).
+Pour une sauvegarde manuelle : cPanel › *phpMyAdmin* › votre base › *Exporter*.
+
+## 6. Perte du lien secret
+Depuis un appareil encore autorisé : *Administration › Réglages › Créer une nouvelle clé*.
+Si plus aucun appareil n’est autorisé : dans phpMyAdmin, videz la table `admin_appareils`, puis
+dans `reglages` supprimez la ligne `installe` et relancez `install.php` (les données existantes sont conservées ;
+une nouvelle clé et de nouveaux mots de passe de paroisses sont alors générés).
