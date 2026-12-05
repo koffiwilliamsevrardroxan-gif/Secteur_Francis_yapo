@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/app/bootstrap.php';
 $p = exiger_formateur();
+verifier_blocage($p);
 $pid = (int)$p['id'];
 
 $niveau = get('n', post('n'));

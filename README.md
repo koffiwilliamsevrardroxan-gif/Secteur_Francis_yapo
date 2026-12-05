@@ -42,7 +42,7 @@ Il fonctionne sur un hébergement mutualisé classique (cPanel).
 | Rôle | Accès | Actions |
 |---|---|---|
 | **Visiteur** | Libre | Accueil, Nouvelles, Paroisses, Classement général (3 premiers par niveau + classement des paroisses), Tableau d’honneur |
-| **Formateurs d’une paroisse** | Paroisses › leur paroisse › mot de passe commun | Importer la liste (Excel/CSV), ajouter/supprimer des membres, saisir les notes, **Enregistrer → Valider → Envoyer aux membres → Imprimer le classement → Imprimer les bulletins**, proposer un renvoi |
+| **Formateurs d’une paroisse** | Paroisses › leur paroisse › mot de passe commun | Importer la liste (Excel/CSV), ajouter/supprimer des membres, saisir les notes, **Enregistrer → Valider → Envoyer aux membres → Imprimer le classement → Imprimer les bulletins**, proposer un renvoi, **envoyer chaque samedi la photo du cahier de suivi**, **envoyer des comptes rendus d’activité avec photos** |
 | **Membre (servant)** | Menu *Membre* › identifiant unique (ex. `CHAKOUJ4827`) | Voir ses notes, sa moyenne, ses rangs ; imprimer son bulletin ; diplôme, badge et tableau d’honneur s’il est lauréat ; attestation en fin de Niveau 3 |
 | **Administrateur** | Onglet *Administration* (appareils autorisés) + mot de passe | Semestres (dates, clôture), suivi des paroisses, publications, bilan, impressions, exports Excel, nouvelles, page d’accueil, paroisses, signatures, clé secrète |
 
@@ -55,11 +55,17 @@ Il fonctionne sur un hébergement mutualisé classique (cPanel).
 - **Semestre** : ouvert automatiquement à sa date de début, **clôturé** à sa date de fin (ou par l’administrateur). Après clôture : plus aucune saisie ; les bulletins deviennent imprimables.
 - **Année** = 2 semestres. Moyenne annuelle = (S1 + S2) ÷ 2 ; **11** pour passer ; sinon **rattrapage** (sa note remplace la moyenne). Niveau 3 réussi → **attestation**.
 - Le classement d’une paroisse est **privé** (formateurs + espace de chaque membre). L’administrateur publie seul le classement général, le tableau d’honneur et la liste des renvoyés.
+- **Cahier de suivi** : chaque samedi de séance, la paroisse envoie la photo du cahier. Un samedi oublié peut être rattrapé jusqu’au samedi suivant ; après, l’espace des notes de la paroisse est **bloqué** (seuls le cahier et les comptes rendus restent accessibles) jusqu’à l’envoi. L’administrateur peut déclarer des samedis sans séance (vacances…).
+- **Comptes rendus d’activité** : titre, date, lieu, description et photos ; l’administrateur les reçoit (notification sur son tableau de bord) et peut les publier dans les Nouvelles en un clic.
+- Les photos de téléphone sont automatiquement réduites (1800 px) pour économiser l’espace de l’hébergement.
 - Identifiant d’un membre : code de la paroisse (3 lettres) + 3 lettres du nom + 1 lettre du prénom + 4 chiffres.
 
 ## 4. Impression en PDF
 Les boutons « Imprimer » ouvrent une page A4 prête à imprimer. Cliquez sur
 **« Imprimer / Enregistrer en PDF »** puis choisissez **« Enregistrer au format PDF »** comme imprimante.
+
+## Mise à jour d’un site déjà installé
+Remplacez les fichiers (sauf `app/config.php` et le dossier `uploads`) : les nouvelles tables sont créées automatiquement à la première visite.
 
 ## 5. Sauvegardes
 Activez la **sauvegarde automatique** proposée par l’hébergeur (base MySQL + dossier `uploads`).

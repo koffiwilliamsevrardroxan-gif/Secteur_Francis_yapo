@@ -51,10 +51,27 @@ page_header('Administration', ['zone' => 'admin']);
 <main class="wrap section stack" style="gap:24px">
   <div class="page-title" style="margin:0"><span class="kicker">Administration du secteur</span><h1>Tableau de bord</h1></div>
 
+  <?php
+  $nCr = (int)val('SELECT COUNT(*) FROM comptes_rendus WHERE lu_le IS NULL');
+  $nCa = (int)val('SELECT COUNT(*) FROM cahiers WHERE lu_le IS NULL');
+  $bloquees = array_filter(paroisses(), fn($p) => paroisse_bloquee((int)$p['id']));
+  if ($nCr || $nCa || $bloquees): ?>
+  <section class="notice" style="align-items:center">
+    <span style="color:var(--blue-600)"><?= icone('envoyer', 26) ?></span>
+    <div style="flex:1">
+      <strong>Notifications :</strong>
+      <?= $nCa ? $nCa . ' nouveau(x) cahier(s) de suivi' : '' ?><?= $nCa && $nCr ? ' · ' : '' ?><?= $nCr ? $nCr . ' nouveau(x) compte(s) rendu(s)' : '' ?>
+      <?php if ($bloquees): ?><br><span style="color:var(--err)"><?= icone('cadenas', 13) ?> Paroisse(s) bloquée(s) faute de cahier : <?= e(implode(', ', array_column($bloquees, 'nom'))) ?></span><?php endif; ?>
+    </div>
+    <a class="btn btn-sm" href="<?= e(url('admin/suivi.php')) ?>">Voir</a>
+  </section>
+  <?php endif; ?>
+
   <section class="admin-tiles">
     <a class="tile" href="<?= e(url('admin/publications.php')) ?>"><span class="tag">Publier</span><strong>Publications</strong><span class="muted small">Classement général, tableau d’honneur, renvoyés</span></a>
     <a class="tile" href="<?= e(url('admin/bilan.php')) ?>"><span class="tag">PDF</span><strong>Bilan du semestre</strong><span class="muted small">Statistiques et graphiques</span></a>
     <a class="tile" href="<?= e(url('admin/exports.php')) ?>"><span class="tag xl">PDF · Excel</span><strong>Impressions et exports</strong><span class="muted small">Bulletins, diplômes, classements, notes</span></a>
+    <a class="tile" href="<?= e(url('admin/suivi.php')) ?>"><span class="tag">Paroisses</span><strong>Cahiers et comptes rendus</strong><span class="muted small">Photos du samedi, activités, blocages</span></a>
     <a class="tile" href="<?= e(url('admin/nouvelles.php')) ?>"><span class="tag">Site</span><strong>Nouvelles</strong><span class="muted small">Activités et annonces</span></a>
     <a class="tile" href="<?= e(url('admin/paroisses.php')) ?>"><span class="tag">Site</span><strong>Paroisses</strong><span class="muted small">Photos, codes, mots de passe</span></a>
     <a class="tile" href="<?= e(url('admin/reglages.php')) ?>"><span class="tag">Site</span><strong>Réglages</strong><span class="muted small">Accueil, signatures, clé secrète</span></a>

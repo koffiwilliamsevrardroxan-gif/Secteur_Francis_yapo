@@ -81,6 +81,8 @@ function page_header(string $titre, array $o = []): void
     <span><?= icone('cadenas', 16) ?> Espace formateurs · <strong><?= e($p['nom']) ?></strong></span>
     <nav aria-label="Espace formateurs">
       <a href="<?= e(url('formateur/index.php')) ?>">Les niveaux</a>
+      <a href="<?= e(url('formateur/cahier.php')) ?>">Cahier de suivi</a>
+      <a href="<?= e(url('formateur/comptes-rendus.php')) ?>">Comptes rendus</a>
       <a href="<?= e(url('formateur/import.php')) ?>">Importer la liste</a>
       <a href="<?= e(url('formateur/renvois.php')) ?>">Servants renvoyés</a>
       <form method="post" action="<?= e(url('deconnexion.php')) ?>"><?= csrf_field() ?><button class="link">Déconnexion</button></form>
@@ -96,6 +98,7 @@ function page_header(string $titre, array $o = []): void
     <span><?= icone('cle', 16) ?> Administration du secteur</span>
     <nav aria-label="Administration">
       <a href="<?= e(url('admin/index.php')) ?>">Tableau de bord</a>
+      <a href="<?= e(url('admin/suivi.php')) ?>">Cahiers et comptes rendus</a>
       <a href="<?= e(url('admin/publications.php')) ?>">Publications</a>
       <a href="<?= e(url('admin/bilan.php')) ?>">Bilan</a>
       <a href="<?= e(url('admin/exports.php')) ?>">Impressions et exports</a>
@@ -109,6 +112,9 @@ function page_header(string $titre, array $o = []): void
 </header>
 <?php
     $f = flashes();
+    if ($zone === 'formateur' && !array_filter($f, fn($x) => $x[0] === 'err') && ($pp = formateur_paroisse()) && ($r = rappel_cahier((int)$pp['id']))) {
+        $f[] = [$r[0] === 'info' ? 'ok' : $r[0], $r[1]];
+    }
     if ($f) {
         echo '<div class="wrap flashes" role="status">';
         foreach ($f as [$t, $msg]) {

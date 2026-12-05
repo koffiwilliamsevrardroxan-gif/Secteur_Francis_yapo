@@ -245,10 +245,13 @@ function generer_identifiant(string $code, string $nom, string $prenoms): string
 
 /* ---------- Envoi de fichiers ---------- */
 
-function enregistrer_image(array $f, string $dossier, int $maxMo = 5): ?string
+function enregistrer_image(array $f, string $dossier, int $maxMo = 15): ?string
 {
     if (($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
         return null;
+    }
+    if ($f['error'] === UPLOAD_ERR_INI_SIZE || $f['error'] === UPLOAD_ERR_FORM_SIZE) {
+        throw new RuntimeException('La photo est trop lourde pour le serveur. Réduisez-la ou envoyez-en moins à la fois.');
     }
     if ($f['error'] !== UPLOAD_ERR_OK) {
         throw new RuntimeException('Le fichier n’a pas pu être envoyé.');
@@ -259,14 +262,63 @@ function enregistrer_image(array $f, string $dossier, int $maxMo = 5): ?string
     $types = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
     $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);
     if (!isset($types[$mime])) {
-        throw new RuntimeException('Formats acceptés : JPG, PNG ou WEBP.');
+        throw new RuntimeException('Formats acceptés : JPG, PNG ou WEBP (photos du téléphone).');
     }
     $nom = bin2hex(random_bytes(12)) . '.' . $types[$mime];
-    $dest = ROOT_DIR . '/uploads/' . $dossier . '/' . $nom;
+    $dir = ROOT_DIR . '/uploads/' . $dossier;
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+    $dest = $dir . '/' . $nom;
     if (!move_uploaded_file($f['tmp_name'], $dest)) {
         throw new RuntimeException('Impossible d’enregistrer l’image.');
     }
-    return $nom;
+    return optimiser_image($dest, $mime) ?? $nom;
+}
+
+/** Réduit les photos de téléphone (1800 px max, JPEG) et les remet à l’endroit. Renvoie le nouveau nom ou null. */
+function optimiser_image(string $chemin, string $mime): ?string
+{
+    if (!function_exists('imagecreatefromjpeg') || $mime === 'image/png') {
+        return null;
+    }
+    $info = @getimagesize($chemin);
+    if (!$info) {
+        return null;
+    }
+    [$w, $h] = $info;
+    $orient = 1;
+    if ($mime === 'image/jpeg' && function_exists('exif_read_data')) {
+        $exif = @exif_read_data($chemin);
+        $orient = (int)($exif['Orientation'] ?? 1);
+    }
+    $max = 1800;
+    if ($w <= $max && $h <= $max && $orient === 1 && filesize($chemin) < 1500000) {
+        return null;
+    }
+    $img = $mime === 'image/webp' ? @imagecreatefromwebp($chemin) : @imagecreatefromjpeg($chemin);
+    if (!$img) {
+        return null;
+    }
+    $r = min(1, $max / max($w, $h));
+    if ($r < 1) {
+        $nw = (int)round($w * $r);
+        $nh = (int)round($h * $r);
+        $dst = imagecreatetruecolor($nw, $nh);
+        imagecopyresampled($dst, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
+        imagedestroy($img);
+        $img = $dst;
+    }
+    if ($orient === 3) $img = imagerotate($img, 180, 0);
+    if ($orient === 6) $img = imagerotate($img, -90, 0);
+    if ($orient === 8) $img = imagerotate($img, 90, 0);
+    $nouveau = preg_replace('/\.\w+$/', '.jpg', $chemin);
+    imagejpeg($img, $nouveau, 82);
+    imagedestroy($img);
+    if ($nouveau !== $chemin) {
+        @unlink($chemin);
+    }
+    return basename($nouveau);
 }
 
 function fichiers_multiples(string $champ): array
@@ -338,6 +390,30 @@ function semestre_label(array $s): string
 function paroisses(): array
 {
     return all('SELECT * FROM paroisses ORDER BY ordre, nom');
+}
+
+const VERSION_BASE = 2;
+
+/** Met à jour la base d’un site déjà installé (nouvelles tables), une seule fois. */
+function migrer_base(): void
+{
+    try {
+        if ((int)reglage('version_base', '1') >= VERSION_BASE || !reglage('installe')) {
+            return;
+        }
+        $sql = file_get_contents(ROOT_DIR . '/install/schema.sql');
+        foreach (array_filter(array_map('trim', explode(';', $sql))) as $stmt) {
+            if (preg_match('/^(--[^\n]*\n?\s*)*$/', $stmt)) continue;
+            db()->exec($stmt);
+        }
+        if (!reglage('cahier_debut')) {
+            // Le suivi du cahier commence au prochain samedi : personne n’est bloqué d’office.
+            set_reglage('cahier_debut', date('Y-m-d', strtotime('next saturday', strtotime('yesterday'))));
+        }
+        set_reglage('version_base', (string)VERSION_BASE);
+    } catch (Throwable $e) {
+        // base non installée
+    }
 }
 
 /** Tâches automatiques : clôture à la date de fin, ouverture à la date de début, 0 après 2 semaines d’absence. */

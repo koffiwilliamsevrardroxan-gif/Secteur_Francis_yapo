@@ -142,3 +142,45 @@ CREATE TABLE IF NOT EXISTS journal (
   details TEXT NULL,
   KEY k_journal_quand (quand)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------- Version 2 : comptes rendus d’activité et cahier de suivi ----------
+
+CREATE TABLE IF NOT EXISTS comptes_rendus (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  paroisse_id INT UNSIGNED NOT NULL,
+  titre VARCHAR(200) NOT NULL,
+  date_activite DATE NOT NULL,
+  lieu VARCHAR(200) NULL,
+  description TEXT NULL,
+  cree_le DATETIME NOT NULL,
+  lu_le DATETIME NULL,
+  KEY k_cr_paroisse (paroisse_id, date_activite),
+  CONSTRAINT fk_cr_paroisse FOREIGN KEY (paroisse_id) REFERENCES paroisses(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS cahiers (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  paroisse_id INT UNSIGNED NOT NULL,
+  samedi DATE NOT NULL,
+  commentaire TEXT NULL,
+  cree_le DATETIME NOT NULL,
+  lu_le DATETIME NULL,
+  UNIQUE KEY uq_cahier (paroisse_id, samedi),
+  CONSTRAINT fk_cahier_paroisse FOREIGN KEY (paroisse_id) REFERENCES paroisses(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS photos_envoyees (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  type ENUM('cr','cahier') NOT NULL,
+  ref_id INT UNSIGNED NOT NULL,
+  fichier VARCHAR(120) NOT NULL,
+  KEY k_photo_ref (type, ref_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Samedis sans séance (vacances, fêtes…) : paroisse_id = 0 pour tout le secteur
+CREATE TABLE IF NOT EXISTS samedis_libres (
+  samedi DATE NOT NULL,
+  paroisse_id INT UNSIGNED NOT NULL DEFAULT 0,
+  motif VARCHAR(150) NULL,
+  PRIMARY KEY (samedi, paroisse_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

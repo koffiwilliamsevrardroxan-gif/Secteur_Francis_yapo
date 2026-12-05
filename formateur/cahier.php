@@ -1,0 +1,91 @@
+<?php
+declare(strict_types=1);
+require dirname(__DIR__) . '/app/bootstrap.php';
+$p = exiger_formateur();
+$pid = (int)$p['id'];
+
+$samedis = samedis_paroisse($pid);
+$aEnvoyer = array_values(array_filter($samedis, fn($s) => in_array($s['etat'], ['aujourdhui', 'retard', 'bloquant'], true)));
+
+if (is_post()) {
+    require_post();
+    $sam = post('samedi');
+    $ok = false;
+    foreach ($samedis as $s) if ($s['samedi'] === $sam && $s['etat'] !== 'libre') $ok = true;
+    if (!$ok) {
+        flash('Choisissez un samedi de la liste.', 'err');
+        redirect('formateur/cahier.php');
+    }
+    if (empty($_FILES['photos']['name'][0])) {
+        flash('Ajoutez au moins une photo du cahier.', 'err');
+        redirect('formateur/cahier.php');
+    }
+    try {
+        db()->beginTransaction();
+        $id = val('SELECT id FROM cahiers WHERE paroisse_id = ? AND samedi = ?', [$pid, $sam]);
+        if (!$id) {
+            q('INSERT INTO cahiers (paroisse_id, samedi, commentaire, cree_le) VALUES (?, ?, ?, ?)', [$pid, $sam, mb_substr(post('commentaire'), 0, 2000), now()]);
+            $id = (int)db()->lastInsertId();
+        } else {
+            q('UPDATE cahiers SET commentaire = ?, lu_le = NULL WHERE id = ?', [mb_substr(post('commentaire'), 0, 2000), $id]);
+        }
+        $n = enregistrer_photos('photos', 'cahier', (int)$id, 'cahiers');
+        db()->commit();
+        journal('Formateurs ' . $p['code'], 'cahier de suivi envoyé', date_fr($sam) . " · $n photo(s)");
+        flash("Cahier du samedi " . date_fr($sam) . " envoyé ($n photo(s)). Merci !" . (paroisse_bloquee($pid) ? '' : ' Votre espace des notes est accessible.'));
+    } catch (Throwable $e) {
+        if (db()->inTransaction()) db()->rollBack();
+        flash($e->getMessage(), 'err');
+    }
+    redirect('formateur/cahier.php');
+}
+
+$ETAT = [
+    'envoye' => ['Envoyé', 'pill-ok'], 'libre' => ['Pas de séance', 'pill-grey'], 'aujourdhui' => ['À envoyer aujourd’hui', 'pill-info'],
+    'retard' => ['En retard', 'pill-warn'], 'bloquant' => ['Non envoyé : espace bloqué', 'pill-err'],
+];
+page_header('Cahier de suivi', ['zone' => 'formateur', 'actif' => 'paroisses']);
+?>
+<main class="wrap section stack" style="gap:22px">
+  <div class="page-title" style="margin:0">
+    <span class="kicker">Chaque samedi</span>
+    <h1>Cahier de suivi</h1>
+    <p>Après chaque séance du samedi, prenez en photo le cahier de suivi (ce qui a été fait) et envoyez-le ici. Un samedi oublié peut être rattrapé jusqu’au samedi suivant ; après, l’espace des notes est bloqué jusqu’à l’envoi.</p>
+  </div>
+
+  <?php if (!$samedis): ?>
+    <div class="notice"><div>Aucun semestre en cours : rien à envoyer pour l’instant.</div></div>
+  <?php else: ?>
+  <form method="post" enctype="multipart/form-data" class="card stack">
+    <?= csrf_field() ?>
+    <h2>Envoyer la photo du cahier</h2>
+    <div class="row" style="align-items:flex-end">
+      <div class="field" style="flex:1 1 240px"><label for="sa">Séance du samedi</label>
+        <select id="sa" name="samedi">
+          <?php foreach ($aEnvoyer ?: $samedis as $s): if ($s['etat'] === 'libre') continue; ?>
+            <option value="<?= e($s['samedi']) ?>"><?= e(date_longue($s['samedi'])) ?> — <?= e($ETAT[$s['etat']][0]) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <label class="drop" style="flex:2 1 300px"><?= icone('photo', 28) ?><span>Prendre ou choisir les photos du cahier (une ou plusieurs)</span><input type="file" name="photos[]" accept="image/*" capture="environment" multiple required></label>
+    </div>
+    <div class="field"><label for="co">Commentaire (facultatif) : leçon du jour, présents, remarques…</label><textarea id="co" name="commentaire" rows="2"></textarea></div>
+    <div><button class="btn"><?= icone('envoyer', 18) ?> Envoyer à l’administrateur</button></div>
+  </form>
+
+  <section class="card">
+    <div class="card-head"><h2>Suivi des samedis</h2><span class="muted small">Semestre en cours</span></div>
+    <div class="table-wrap"><table class="t"><thead><tr><th>Samedi</th><th>État</th><th>Dernier délai</th><th>Photos envoyées</th></tr></thead><tbody>
+      <?php foreach ($samedis as $s): [$tl, $tc] = $ETAT[$s['etat']]; ?>
+        <tr>
+          <td class="strong"><?= e(date_longue($s['samedi'])) ?></td>
+          <td><span class="pill <?= $tc ?>"><?= e($tl) ?></span><?= $s['motif'] ? ' <span class="muted small">' . e($s['motif']) . '</span>' : '' ?></td>
+          <td class="muted"><?= $s['etat'] === 'envoye' ? 'envoyé le ' . e(date_fr($s['cahier']['cree_le'])) : ($s['etat'] === 'libre' ? '—' : 'samedi ' . e(date_fr($s['limite']))) ?></td>
+          <td><?php if ($s['cahier']): ?><div class="row" style="gap:6px"><?php foreach (photos_de('cahier', (int)$s['cahier']['id']) as $ph): ?><a href="<?= e(photo_url($ph['fichier'], 'cahiers')) ?>" target="_blank" rel="noopener"><img src="<?= e(photo_url($ph['fichier'], 'cahiers')) ?>" alt="Photo du cahier" style="width:56px;height:56px;object-fit:cover;border-radius:8px"></a><?php endforeach; ?></div><?php endif; ?></td>
+        </tr>
+      <?php endforeach; ?>
+    </tbody></table></div>
+  </section>
+  <?php endif; ?>
+</main>
+<?php page_footer();

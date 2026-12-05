@@ -125,7 +125,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue-500); box-s
 .card-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; justify-content: space-between; margin-bottom: 14px; }
 .grid { display: grid; gap: 16px; }
 .g2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
-.g3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.g3 { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
 .g4 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .kicker { font-size: .8rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--blue-600); }
 .page-title { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }

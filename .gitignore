@@ -2,5 +2,7 @@ app/config.php
 uploads/paroisses/*
 uploads/nouvelles/*
 uploads/galerie/*
+uploads/cahiers/*
+uploads/comptes-rendus/*
 !uploads/*/.gitkeep
 .DS_Store

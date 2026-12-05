@@ -19,6 +19,7 @@ if (is_post() && post('action') === 'mdp') {
 }
 
 $sem = semestre((int)get('s')) ?? semestre_courant();
+$bloque = paroisse_bloquee((int)$p['id']);
 page_header('Espace formateurs', ['zone' => 'formateur', 'actif' => 'paroisses']);
 ?>
 <main class="wrap section stack" style="gap:24px">
@@ -41,7 +42,15 @@ page_header('Espace formateurs', ['zone' => 'formateur', 'actif' => 'paroisses']
     <div class="notice warn"><div><strong>Ce semestre n’a pas encore commencé</strong> (début le <?= e(date_fr($sem['date_debut'])) ?>).</div></div>
   <?php endif; ?>
 
-  <section class="stack">
+  <section class="grid g2">
+    <a class="tile" href="<?= e(url('formateur/cahier.php')) ?>"><span class="tag"><?= icone('photo', 12) ?> Chaque samedi</span><strong>Cahier de suivi</strong><span class="muted small">Envoyer la photo du cahier après la séance</span></a>
+    <a class="tile" href="<?= e(url('formateur/comptes-rendus.php')) ?>"><span class="tag">Activités</span><strong>Comptes rendus d’activité</strong><span class="muted small">Signaler une activité avec des photos</span></a>
+  </section>
+
+  <?php if ($bloque): ?>
+    <div class="notice warn"><?= icone('cadenas', 22) ?><div><strong>Espace des notes bloqué.</strong> La photo du cahier de suivi n’a pas été envoyée à temps. <a href="<?= e(url('formateur/cahier.php')) ?>">Envoyez-la maintenant</a> pour débloquer les niveaux.</div></div>
+  <?php endif; ?>
+  <section class="stack"<?= $bloque ? ' style="opacity:.45;pointer-events:none" aria-disabled="true"' : '' ?>>
     <div class="row between">
       <div><h2>Les 4 niveaux de la paroisse</h2><p class="muted">Dans chaque niveau : saisir, enregistrer, valider, envoyer aux membres, imprimer le classement, puis les bulletins.</p></div>
       <div class="row"><a class="btn btn-ghost" href="<?= e(url('admin/export.php?type=identifiants')) ?>"><?= icone('excel', 18) ?> Identifiants des membres</a><a class="btn" href="<?= e(url('formateur/import.php')) ?>"><?= icone('upload', 18) ?> Importer la liste des membres</a></div>

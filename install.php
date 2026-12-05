@@ -65,6 +65,8 @@ if (!$deja && is_post()) {
         set_reglage('admin_cle_hash', hash('sha256', $cle));
         set_reglage('accueil_texte', "La Coordination sectorielle des servants de messe rassemble les servants des dix paroisses du secteur Père Francis Yapo Yapo d’Adzopé, dans le diocèse d’Agboville. Elle accompagne chaque paroisse dans la formation des servants, organise des rencontres communes et veille à la qualité du service liturgique.\n\nLa formation se déroule en quatre niveaux, du Niveau 1 Préparatoire au Niveau 3. Chaque année compte deux semestres, avec interrogations et devoirs. Les meilleurs servants sont honorés au tableau d’honneur du secteur, et le parcours se termine par une attestation de fin de formation.");
         set_reglage('installe', now());
+        set_reglage('version_base', (string)VERSION_BASE);
+        set_reglage('cahier_debut', date('Y-m-d', strtotime('next saturday', strtotime('yesterday'))));
         maintenance_automatique();
         $scheme = IS_HTTPS ? 'https' : 'http';
         $lien = $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'votre-site') . url('admin/acces.php?cle=' . $cle);
