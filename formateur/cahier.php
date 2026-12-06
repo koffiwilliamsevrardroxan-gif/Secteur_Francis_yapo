@@ -59,8 +59,12 @@ page_header('Cahier de suivi', ['zone' => 'formateur', 'actif' => 'paroisses']);
     <p>Après chaque séance du samedi, prenez en photo le cahier de suivi (ce qui a été fait) et envoyez-le ici. Un samedi oublié peut être rattrapé jusqu’au samedi suivant ; après, l’espace des notes est bloqué jusqu’à l’envoi.</p>
   </div>
 
-  <?php if (!$samedis): ?>
-    <div class="notice"><div>Aucun semestre en cours : rien à envoyer pour l’instant.</div></div>
+  <?php if (!$samedis): $premier = premier_samedi_suivi(); ?>
+    <?php if ($premier === null): ?>
+      <div class="notice"><div>Aucun semestre en cours : rien à envoyer pour l’instant.</div></div>
+    <?php else: ?>
+      <div class="notice"><?= icone('calendrier', 22) ?><div><strong>Le suivi du cahier commence le samedi <?= e(date_longue($premier)) ?>.</strong> Ce jour-là, après la séance, vous pourrez envoyer la photo du cahier ici. Rien à envoyer d’ici là.</div></div>
+    <?php endif; ?>
   <?php else: ?>
   <form method="post" enctype="multipart/form-data" class="card stack">
     <?= csrf_field() ?>

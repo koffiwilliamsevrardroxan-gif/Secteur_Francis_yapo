@@ -26,6 +26,18 @@ function date_debut_suivi(): ?string
     return max($s['date_debut'], (string)reglage('cahier_debut', $s['date_debut']));
 }
 
+/** Premier samedi suivi (ou null s’il n’y a pas de semestre en cours). */
+function premier_samedi_suivi(): ?string
+{
+    $debut = date_debut_suivi();
+    if ($debut === null) {
+        return null;
+    }
+    $d = strtotime($debut);
+    while ((int)date('N', $d) !== 6) $d += 86400;
+    return date('Y-m-d', $d);
+}
+
 /** Liste des samedis de séance du semestre en cours (jusqu’à aujourd’hui) avec leur état pour une paroisse. */
 function samedis_paroisse(int $pid, int $limite = 0): array
 {

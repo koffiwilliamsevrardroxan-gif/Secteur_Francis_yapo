@@ -79,6 +79,7 @@ page_header('Suivi des paroisses', ['zone' => 'suivi']);
     </tbody></table></div>
     <?php endif; ?>
     <form method="post" class="row" style="align-items:flex-end;border-top:1px solid var(--line);padding-top:14px"><?= csrf_field() ?><input type="hidden" name="action" value="debut">
+      <p class="muted small" style="flex-basis:100%;margin:0">Premier samedi suivi : <strong><?= ($ps = premier_samedi_suivi()) ? e(date_longue($ps)) : 'aucun semestre en cours' ?></strong>. Pour commencer plus tôt (tests), choisissez une date passée : les samedis depuis cette date seront exigés.</p>
       <div class="field"><label for="db">Le suivi du cahier commence le</label><input id="db" type="date" name="debut" value="<?= e((string)reglage('cahier_debut', date('Y-m-d'))) ?>"></div>
       <button class="btn btn-ghost">Enregistrer</button>
     </form>
