@@ -14,7 +14,7 @@ Il fonctionne sur un hébergement mutualisé classique (cPanel).
 ### Ce qu’il faut
 - Un hébergement avec **PHP 8.1 ou plus** et **MySQL** (Hostinger, LWS, o2switch, hébergeur local…).
 - Un nom de domaine, avec le **certificat HTTPS** activé (souvent gratuit : « SSL / Let’s Encrypt » dans cPanel).
-- Les extensions PHP `pdo_mysql`, `zip`, `mbstring`, `fileinfo` (activées par défaut presque partout).
+- Les extensions PHP `pdo_mysql`, `mbstring`, `fileinfo` (activées par défaut presque partout). L’extension `zip` est conseillée mais pas obligatoire : sans elle, le site lit et crée quand même les fichiers Excel.
 
 ### Étapes
 1. **Créer la base de données** — cPanel › *Bases de données MySQL* :

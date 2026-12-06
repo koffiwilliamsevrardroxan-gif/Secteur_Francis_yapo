@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/minizip.php';
 
 /** Lit un fichier .xlsx (première feuille) ou .csv et renvoie un tableau de lignes. */
 function lire_tableur(string $chemin, string $nomOriginal): array
@@ -38,9 +39,13 @@ function lire_csv(string $chemin): array
 
 function lire_xlsx(string $chemin): array
 {
-    $zip = new ZipArchive();
-    if ($zip->open($chemin) !== true) {
-        throw new RuntimeException('Fichier Excel illisible.');
+    if (class_exists('ZipArchive') && !defined('FORCER_MINIZIP')) {
+        $zip = new ZipArchive();
+        if ($zip->open($chemin) !== true) {
+            throw new RuntimeException('Fichier Excel illisible.');
+        }
+    } else {
+        $zip = new MiniZipLecture($chemin);
     }
     $shared = [];
     $ss = $zip->getFromName('xl/sharedStrings.xml');
@@ -75,7 +80,7 @@ function lire_xlsx(string $chemin): array
         }
     }
     $sheet = $zip->getFromName($sheetPath);
-    $zip->close();
+    if ($zip instanceof ZipArchive) $zip->close();
     if ($sheet === false) {
         throw new RuntimeException('Feuille introuvable dans le fichier Excel.');
     }
@@ -133,9 +138,14 @@ function colonne_lettres(int $i): string
  */
 function envoyer_xlsx(string $nomFichier, array $feuilles): never
 {
+    $natif = class_exists('ZipArchive') && !defined('FORCER_MINIZIP');
     $tmp = tempnam(sys_get_temp_dir(), 'xl');
-    $zip = new ZipArchive();
-    $zip->open($tmp, ZipArchive::OVERWRITE);
+    if ($natif) {
+        $zip = new ZipArchive();
+        $zip->open($tmp, ZipArchive::OVERWRITE);
+    } else {
+        $zip = new MiniZipEcriture();
+    }
     $n = count($feuilles);
     $ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>';
     $wbSheets = '';
@@ -160,7 +170,11 @@ function envoyer_xlsx(string $nomFichier, array $feuilles): never
     $zip->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' . $wbSheets . '</sheets></workbook>');
     $zip->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' . $wbRels . '</Relationships>');
     $zip->addFromString('xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.00"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="13"/><color rgb="FF0B2A4A"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0D6EDB"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>');
-    $zip->close();
+    if ($natif) {
+        $zip->close();
+    } else {
+        file_put_contents($tmp, $zip->contenu());
+    }
     $nomFichier = preg_replace('/[^A-Za-z0-9 _\-\.]/', '', sans_accents($nomFichier));
     header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     header('Content-Disposition: attachment; filename="' . $nomFichier . '"');
