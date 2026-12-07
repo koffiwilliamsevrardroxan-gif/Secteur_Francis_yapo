@@ -2,29 +2,26 @@
 declare(strict_types=1);
 require __DIR__ . '/app/bootstrap.php';
 
-$counts = [];
-foreach (all("SELECT paroisse_id, COUNT(*) c FROM membres WHERE statut = 'actif' GROUP BY paroisse_id") as $r) {
-    $counts[$r['paroisse_id']] = (int)$r['c'];
-}
+$liste = paroisses();
 page_header('Paroisses', ['actif' => 'paroisses']);
 ?>
 <main class="wrap section">
-  <div class="page-title">
-    <span class="kicker">Secteur Père Francis Yapo Yapo d’Adzopé</span>
-    <h1>Les paroisses du secteur</h1>
-    <p>Chaque paroisse a son espace privé, réservé à ses formateurs. Cliquez sur votre paroisse : le mot de passe des formateurs vous sera demandé.</p>
-  </div>
+  <?= entete_page('Nos paroisses') ?>
+  <?php if (!$liste): ?>
+    <div class="empty"><?= icone('eglise', 36) ?><p>Aucune paroisse enregistrée pour l’instant.</p></div>
+  <?php else: ?>
   <div class="grid g4">
-    <?php foreach (paroisses() as $p): ?>
-      <a class="parish" href="<?= e(url('formateur/connexion.php?p=' . $p['id'])) ?>">
-        <div class="parish-img"><?php if ($p['photo']): ?><img src="<?= e(photo_url($p['photo'], 'paroisses')) ?>" alt="Photo de la paroisse <?= e($p['nom']) ?>" loading="lazy"><?php else: ?><?= icone('eglise', 48) ?><?php endif; ?></div>
+    <?php foreach ($liste as $i => $p): ?>
+      <a class="parish carte-vivante" href="<?= e(url('paroisse.php?p=' . $p['id'])) ?>" data-reveal style="--i:<?= $i % 4 ?>">
+        <div class="parish-img"><?= visuel_paroisse($p) ?></div>
         <div class="parish-body">
           <strong><?= e($p['nom']) ?></strong>
-          <span class="muted small"><?= $counts[$p['id']] ?? 0 ?> servants · 4 niveaux</span>
-          <span class="parish-cta"><?= icone('cadenas', 15) ?> Espace formateurs</span>
+          <?php if ($p['aumonier']): ?><span class="muted small"><?= e($p['aumonier']) ?></span><?php endif; ?>
+          <span class="parish-cta">Découvrir <?= icone('fleche', 15) ?></span>
         </div>
       </a>
     <?php endforeach; ?>
   </div>
+  <?php endif; ?>
 </main>
 <?php page_footer();

@@ -22,7 +22,6 @@ $TYPES = ['a_venir' => ['À venir', 'pill-info'], 'realisee' => ['Réalisée', '
     <div class="page-title" style="margin:0">
       <span class="kicker">Diocèse d’Agboville · Secteur Père Francis Yapo Yapo</span>
       <h1>Nouvelles du secteur</h1>
-      <p>Activités réalisées et à venir, annonces officielles de la coordination.</p>
     </div>
     <nav class="tabs" aria-label="Rubriques">
       <?php foreach (['tout' => 'Toutes', 'a_venir' => 'À venir', 'realisee' => 'Réalisées', 'renvois' => 'Servants renvoyés'] as $k => $t): ?>
@@ -44,7 +43,7 @@ $TYPES = ['a_venir' => ['À venir', 'pill-info'], 'realisee' => ['Réalisée', '
 
   <?php if ($f !== 'renvois'): ?>
     <?php if (!$items): ?>
-      <div class="empty"><h2>Aucune nouvelle pour le moment</h2><p>Revenez bientôt.</p></div>
+      <div class="empty"><?= icone('calendrier', 40) ?><h2>Aucune nouvelle pour le moment</h2><p>Revenez bientôt.</p></div>
     <?php else: ?>
     <div class="grid g3">
       <?php foreach ($items as $n): [$tl, $tc] = $TYPES[$n['type']]; ?>

@@ -23,13 +23,12 @@ $bloque = paroisse_bloquee((int)$p['id']);
 page_header('Espace formateurs', ['zone' => 'formateur', 'actif' => 'paroisses']);
 ?>
 <main class="wrap section stack" style="gap:24px">
-  <section class="card row" style="gap:20px;padding:0;overflow:hidden">
-    <div style="flex:0 1 280px;min-height:170px;background:var(--sky-100);color:var(--blue-600);display:flex;align-items:center;justify-content:center;align-self:stretch">
-      <?php if ($p['photo']): ?><img src="<?= e(photo_url($p['photo'], 'paroisses')) ?>" alt="" style="width:100%;height:100%;object-fit:cover"><?php else: ?><?= icone('eglise', 56) ?><?php endif; ?>
-    </div>
-    <div class="stack" style="flex:1 1 380px;padding:22px;gap:10px">
-      <span class="pill pill-info" style="align-self:flex-start"><?= icone('cadenas', 13) ?> Espace privé des formateurs</span>
-      <h1 style="font-size:1.9rem"><?= e($p['nom']) ?></h1>
+  <section class="bandeau-paroisse">
+    <div class="bandeau-paroisse-photo"><?= visuel_paroisse($p, 'parish-visual', false) ?></div>
+    <div class="bandeau-paroisse-texte">
+      <span class="pill pill-info" style="align-self:flex-start"><?= icone('cadenas', 13) ?> Espace privé des formateurs · <?= e($p['code']) ?></span>
+      <h1><?= e($p['nom']) ?></h1>
+      <span class="muted"><?= $p['aumonier'] ? 'Aumônier : ' . e($p['aumonier']) : 'Aumônier non renseigné' ?></span>
       <?= $sem ? select_semestre($sem) : '<p class="muted">Aucun semestre défini par l’administrateur.</p>' ?>
     </div>
   </section>

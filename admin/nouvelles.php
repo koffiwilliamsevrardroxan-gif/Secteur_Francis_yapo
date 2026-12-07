@@ -51,7 +51,7 @@ page_header('Nouvelles', ['zone' => 'admin']);
 $v = $edit ?? ['id' => 0, 'titre' => '', 'date_evt' => date('Y-m-d'), 'lieu' => '', 'type' => 'a_venir', 'description' => '', 'statut' => 'en_ligne'];
 ?>
 <main class="wrap section stack" style="gap:24px">
-  <div class="row between" style="align-items:flex-end"><div class="page-title" style="margin:0"><span class="kicker">Site public</span><h1>Nouvelles du secteur</h1></div><a class="btn btn-ghost" href="<?= e(url('nouvelles.php')) ?>">Voir la page Nouvelles</a></div>
+  <?= entete_page('Nouvelles du secteur', 'Annoncez une activité ou racontez un événement. Les trois dernières nouvelles en ligne apparaissent aussi sur la page d’accueil.', 'Site public', '<a class="btn btn-ghost btn-sm" href="' . e(url('nouvelles.php')) . '" target="_blank" rel="noopener">' . icone('oeil', 16) . ' Voir la page Nouvelles</a>') ?>
   <form method="post" enctype="multipart/form-data" class="card stack">
     <?= csrf_field() ?><input type="hidden" name="action" value="enregistrer"><input type="hidden" name="id" value="<?= (int)$v['id'] ?>">
     <h2><?= $edit ? 'Modifier la nouvelle' : 'Ajouter une nouvelle' ?></h2>

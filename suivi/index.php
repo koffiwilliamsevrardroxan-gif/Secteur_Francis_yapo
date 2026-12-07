@@ -48,8 +48,8 @@ page_header('Suivi des paroisses', ['zone' => 'suivi']);
         $bl = paroisse_bloquee((int)$p['id']);
         $att = (int)$cr['att'] + (int)$ca['att'];
     ?>
-      <a class="parish" href="<?= e(url('suivi/paroisse.php?p=' . $p['id'])) ?>" style="flex-direction:row;align-items:stretch">
-        <div class="parish-img" style="aspect-ratio:auto;width:110px;flex:none"><?php if ($p['photo']): ?><img src="<?= e(photo_url($p['photo'], 'paroisses')) ?>" alt=""><?php else: ?><?= icone('eglise', 36) ?><?php endif; ?></div>
+      <a class="parish carte-vivante" href="<?= e(url('suivi/paroisse.php?p=' . $p['id'])) ?>" style="flex-direction:row;align-items:stretch">
+        <div class="parish-img" style="aspect-ratio:auto;width:110px;flex:none"><?= visuel_paroisse($p) ?></div>
         <div class="parish-body" style="flex:1">
           <strong><?= e($p['nom']) ?></strong>
           <div class="row" style="gap:6px">

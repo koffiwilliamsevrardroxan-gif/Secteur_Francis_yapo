@@ -3,12 +3,29 @@ declare(strict_types=1);
 
 /*
  * Cahier de suivi : chaque samedi de séance, la paroisse envoie la photo du cahier.
- *  - le samedi même et la semaine suivante : « à envoyer » puis « en retard » ;
- *  - si le samedi suivant est passé sans envoi : l’espace des notes est bloqué
+ *  - le samedi même puis pendant le délai réglé : « à envoyer » puis « en retard » ;
+ *  - délai passé sans envoi : l’espace des notes est bloqué
  *    (seuls le cahier de suivi et les comptes rendus restent accessibles).
+ * Les délais, le blocage automatique et le message se règlent dans
+ * Administration › Suivi des cahiers (valeurs par défaut : 7 jours, blocage actif).
  */
 
-const DELAI_CAHIER_JOURS = 7;
+/** Délai (jours) pour envoyer un cahier manqué avant blocage. */
+function delai_cahier_manque(): int
+{
+    return reglage_int('cahier_delai_manque', 1, 60);
+}
+
+/** Délai (jours) pour renvoyer un cahier rejeté avant blocage. */
+function delai_cahier_rejete(): int
+{
+    return reglage_int('cahier_delai_rejete', 1, 60);
+}
+
+function blocage_actif(): bool
+{
+    return texte('cahier_blocage_actif') === '1';
+}
 
 function samedi_de(string $date): string
 {
@@ -38,7 +55,12 @@ function premier_samedi_suivi(): ?string
     return date('Y-m-d', $d);
 }
 
-/** Liste des samedis de séance du semestre en cours (jusqu’à aujourd’hui) avec leur état pour une paroisse. */
+/**
+ * Liste des samedis de séance du semestre en cours (jusqu’à aujourd’hui) avec leur état pour une paroisse.
+ * États : envoye, libre, aujourdhui, retard, rejete, bloquant,
+ *         manquant (délai passé mais blocage automatique désactivé),
+ *         excuse (délai passé avant un déblocage manuel de l’administrateur).
+ */
 function samedis_paroisse(int $pid, int $limite = 0): array
 {
     $debut = date_debut_suivi();
@@ -47,6 +69,11 @@ function samedis_paroisse(int $pid, int $limite = 0): array
     }
     $fin = (string)val("SELECT date_fin FROM semestres WHERE statut = 'en_cours' ORDER BY date_debut DESC LIMIT 1");
     $auj = date('Y-m-d');
+    $debloque = (string)val('SELECT debloque_le FROM paroisses WHERE id = ?', [$pid]);
+    $debloque = $debloque !== '' ? substr($debloque, 0, 10) : '';
+    $manque = delai_cahier_manque();
+    $rejet = delai_cahier_rejete();
+    $bloquer = blocage_actif();
     $libres = [];
     foreach (all('SELECT samedi, motif FROM samedis_libres WHERE paroisse_id IN (0, ?)', [$pid]) as $r) {
         $libres[$r['samedi']] = $r['motif'] ?: 'Pas de séance';
@@ -60,17 +87,21 @@ function samedis_paroisse(int $pid, int $limite = 0): array
     $out = [];
     for (; date('Y-m-d', $d) <= min($auj, $fin); $d += 7 * 86400) {
         $sam = date('Y-m-d', $d);
-        $limiteEnvoi = date('Y-m-d', $d + DELAI_CAHIER_JOURS * 86400);
+        $limiteEnvoi = date('Y-m-d', $d + $manque * 86400);
         $c = $envois[$sam] ?? null;
         if ($c && $c['statut'] === 'rejete') {
-            // Cahier rejeté : 7 jours pour le renvoyer, sinon blocage
-            $limiteEnvoi = date('Y-m-d', strtotime((string)$c['decide_le']) + DELAI_CAHIER_JOURS * 86400);
+            // Cahier rejeté : un délai pour le renvoyer, sinon blocage
+            $limiteEnvoi = date('Y-m-d', strtotime((string)$c['decide_le']) + $rejet * 86400);
             $etat = $auj <= $limiteEnvoi ? 'rejete' : 'bloquant';
         } elseif ($c) $etat = 'envoye';
         elseif (isset($libres[$sam])) $etat = 'libre';
         elseif ($auj === $sam) $etat = 'aujourdhui';
         elseif ($auj <= $limiteEnvoi) $etat = 'retard';
         else $etat = 'bloquant';
+        if ($etat === 'bloquant') {
+            if ($debloque !== '' && $limiteEnvoi < $debloque) $etat = 'excuse';
+            elseif (!$bloquer) $etat = 'manquant';
+        }
         $out[] = ['samedi' => $sam, 'limite' => $limiteEnvoi, 'etat' => $etat, 'cahier' => $envois[$sam] ?? null, 'motif' => $libres[$sam] ?? null];
     }
     $out = array_reverse($out);
@@ -89,7 +120,7 @@ function paroisse_bloquee(int $pid): bool
 function verifier_blocage(array $p): void
 {
     if (paroisse_bloquee((int)$p['id'])) {
-        flash('Espace des notes bloqué : la photo du cahier de suivi n’a pas été envoyée à temps. Envoyez-la pour débloquer l’espace.', 'err');
+        flash(texte('cahier_message_blocage'), 'err');
         redirect('formateur/cahier.php');
     }
 }
@@ -100,17 +131,17 @@ function rappel_cahier(int $pid): ?array
     $s = samedis_paroisse($pid);
     $bloq = array_filter($s, fn($x) => $x['etat'] === 'bloquant');
     if ($bloq) {
-        return ['err', 'Espace des notes bloqué : la photo du cahier de suivi du ' . implode(', ', array_map(fn($x) => date_fr($x['samedi']), $bloq)) . ' n’a pas été envoyée. Envoyez-la pour tout débloquer.'];
+        return ['err', texte('cahier_message_blocage') . ' Samedi(s) concerné(s) : ' . implode(', ', array_map(fn($x) => date_fr($x['samedi']), $bloq)) . '.'];
     }
     $rej = array_filter($s, fn($x) => $x['etat'] === 'rejete');
     if ($rej) {
         $x = reset($rej);
-        return ['warn', 'Cahier du samedi ' . date_fr($x['samedi']) . ' rejeté par le responsable du suivi : « ' . trim((string)$x['cahier']['commentaire_suivi']) . ' ». Renvoyez-le avant le ' . date_fr($x['limite']) . ', sinon l’espace des notes sera bloqué.'];
+        return ['warn', 'Cahier du samedi ' . date_fr($x['samedi']) . ' rejeté par le responsable du suivi : « ' . trim((string)$x['cahier']['commentaire_suivi']) . ' ». Renvoyez-le avant le ' . date_fr($x['limite']) . (blocage_actif() ? ', sinon l’espace des notes sera bloqué.' : '.')];
     }
     $ret = array_filter($s, fn($x) => $x['etat'] === 'retard');
     if ($ret) {
         $x = end($ret);
-        return ['warn', 'Rappel : la photo du cahier de suivi du samedi ' . date_fr($x['samedi']) . ' n’est pas envoyée. Dernier délai : samedi ' . date_fr($x['limite']) . ', sinon l’espace des notes sera bloqué.'];
+        return ['warn', 'Rappel : la photo du cahier de suivi du samedi ' . date_fr($x['samedi']) . ' n’est pas envoyée. Dernier délai : ' . date_fr($x['limite']) . (blocage_actif() ? ', sinon l’espace des notes sera bloqué.' : '.')];
     }
     foreach ($s as $x) {
         if ($x['etat'] === 'aujourdhui') {

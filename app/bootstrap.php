@@ -38,6 +38,7 @@ require APP_DIR . '/helpers.php';
 require APP_DIR . '/auth.php';
 require APP_DIR . '/calc.php';
 require APP_DIR . '/suivi.php';
+require APP_DIR . '/accueil.php';
 require APP_DIR . '/layout.php';
 
 if (!defined('SKIP_MAINTENANCE')) {

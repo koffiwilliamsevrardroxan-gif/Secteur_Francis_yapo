@@ -37,7 +37,6 @@ if (!$m) {
           <?= csrf_field() ?>
           <div class="field"><label for="ident">Identifiant</label><input id="ident" name="identifiant" required autocomplete="username" placeholder="Ex. CHAKOUJ4827" style="font-size:1.2rem;letter-spacing:.08em;text-transform:uppercase" class="code"></div>
           <button class="btn">Entrer dans mon espace</button>
-          <p class="muted small center">Identifiant perdu ? Demandez-le à un formateur de votre paroisse.</p>
         </form>
       </div>
     </main>

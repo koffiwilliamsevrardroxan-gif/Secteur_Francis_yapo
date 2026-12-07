@@ -48,6 +48,7 @@ if (is_post()) {
 $ETAT = [
     'envoye' => ['Envoyé', 'pill-ok'], 'libre' => ['Pas de séance', 'pill-grey'], 'aujourdhui' => ['À envoyer aujourd’hui', 'pill-info'],
     'retard' => ['En retard', 'pill-warn'], 'bloquant' => ['Non envoyé : espace bloqué', 'pill-err'], 'rejete' => ['Rejeté : à renvoyer', 'pill-err'],
+    'manquant' => ['Non envoyé', 'pill-warn'], 'excuse' => ['Excusé par l’administration', 'pill-grey'],
 ];
 $DEC = ['en_attente' => ['En attente de validation', 'pill-orange'], 'approuve' => ['Approuvé', 'pill-ok'], 'rejete' => ['Rejeté', 'pill-err']];
 page_header('Cahier de suivi', ['zone' => 'formateur', 'actif' => 'paroisses']);
@@ -56,7 +57,7 @@ page_header('Cahier de suivi', ['zone' => 'formateur', 'actif' => 'paroisses']);
   <div class="page-title" style="margin:0">
     <span class="kicker">Chaque samedi</span>
     <h1>Cahier de suivi</h1>
-    <p>Après chaque séance du samedi, prenez en photo le cahier de suivi (ce qui a été fait) et envoyez-le ici. Un samedi oublié peut être rattrapé jusqu’au samedi suivant ; après, l’espace des notes est bloqué jusqu’à l’envoi.</p>
+    <p>Après chaque séance du samedi, prenez en photo le cahier de suivi (ce qui a été fait) et envoyez-le ici. Un samedi oublié peut être rattrapé pendant <?= delai_cahier_manque() ?> jour(s)<?= blocage_actif() ? ' ; après, l’espace des notes est bloqué jusqu’à l’envoi' : '' ?>. Un cahier rejeté doit être renvoyé sous <?= delai_cahier_rejete() ?> jour(s).</p>
   </div>
 
   <?php if (!$samedis): $premier = premier_samedi_suivi(); ?>

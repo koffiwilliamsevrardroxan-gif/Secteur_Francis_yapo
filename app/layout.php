@@ -5,6 +5,7 @@ function icone(string $nom, int $taille = 20): string
 {
     $p = [
         'croix' => '<path d="M12 2v20M6 8h12"/>',
+        'plus' => '<path d="M12 5v14M5 12h14"/>',
         'cadenas' => '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
         'imprimer' => '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/>',
         'excel' => '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 13l4 5M13 13l-4 5"/>',
@@ -22,20 +23,60 @@ function icone(string $nom, int $taille = 20): string
         'graph' => '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
         'envoyer' => '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
         'lieu' => '<path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>',
+        'telephone' => '<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/>',
+        'mail' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+        'horloge' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+        'haut' => '<path d="M12 19V5M6 11l6-6 6 6"/>',
+        'bas' => '<path d="M12 5v14M6 13l6 6 6-6"/>',
+        'oeil' => '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+        'etoile' => '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+        'tableau' => '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+        'maison' => '<path d="M3 11l9-8 9 8M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
+        'journal' => '<path d="M5 3h11l3 3v15H5z"/><path d="M9 8h6M9 12h6M9 16h4"/>',
+        'pied' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15h18M7 18h4"/>',
+        'cahier' => '<path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8 3v18M11 8h5M11 12h5"/>',
+        'bouclier' => '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+        'chiffres' => '<path d="M4 20V14M9 20V9M14 20v-8M19 20V4"/>',
+        'facebook' => '<path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z"/>',
+        'whatsapp' => '<path d="M4 20l1.3-4A8 8 0 1 1 8 19z"/><path d="M9 9.5c.5 2 2 3.5 4.5 4.5l1.3-1.2 2 .9-.4 1.6c-3.6.3-7.6-3.5-7.6-7.2l1.6-.4.8 2z"/>',
+        'youtube' => '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/>',
+        'tiktok' => '<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.5 2.8 2.4 4.5 5 4.6"/>',
+        'deverrouiller' => '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
     ][$nom] ?? '';
     return '<svg class="ico" width="' . $taille . '" height="' . $taille . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $p . '</svg>';
 }
 
+/** Menu latéral de l’administration, rangé par groupes : [groupe => [[fichier, libellé, icône], …]]. */
+const MENU_ADMIN = [
+    '' => [['admin/index.php', 'Tableau de bord', 'tableau']],
+    'Site public' => [
+        ['admin/accueil.php', 'Page d’accueil', 'maison'],
+        ['admin/nouvelles.php', 'Nouvelles', 'calendrier'],
+        ['admin/pied-de-page.php', 'Pied de page et contacts', 'pied'],
+    ],
+    'Formation' => [
+        ['admin/semestres.php', 'Semestres', 'calendrier'],
+        ['admin/paroisses.php', 'Paroisses', 'eglise'],
+        ['admin/publications.php', 'Publications', 'trophee'],
+        ['admin/bilan.php', 'Bilan du semestre', 'graph'],
+        ['admin/exports.php', 'Impressions et exports', 'imprimer'],
+    ],
+    'Suivi' => [['admin/cahiers.php', 'Suivi des cahiers', 'cahier']],
+    'Sécurité' => [['admin/reglages.php', 'Sécurité et réglages', 'bouclier']],
+];
+
 /**
- * @param array $o ['zone' => 'public'|'formateur'|'membre'|'admin', 'actif' => 'accueil'..., 'print' => bool]
+ * @param array $o ['zone' => 'public'|'formateur'|'membre'|'suivi'|'admin', 'actif' => 'accueil'…, 'description' => string, 'classe' => string]
  */
 function page_header(string $titre, array $o = []): void
 {
+    global $ZONE_PAGE;
     $zone = $o['zone'] ?? 'public';
+    $ZONE_PAGE = $zone === 'admin' && admin_connecte() ? 'admin-shell' : $zone;
     $actif = $o['actif'] ?? '';
     $desc = $o['description'] ?? 'Coordination sectorielle des servants de messe — Secteur Père Francis Yapo Yapo d’Adzopé, diocèse d’Agboville.';
     ?><!doctype html>
-<html lang="fr">
+<html lang="fr" class="no-js">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -43,20 +84,23 @@ function page_header(string $titre, array $o = []): void
 <meta name="description" content="<?= e($desc) ?>">
 <meta name="theme-color" content="#0B2A4A">
 <link rel="icon" href="<?= e(asset('assets/img/logo.jpg')) ?>">
+<script>document.documentElement.className = 'js';</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cormorant+Garamond:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= e(asset('assets/css/style.css')) ?>">
+<?php if (!empty($o['preload'])): ?><link rel="preload" as="image" href="<?= e($o['preload']) ?>" fetchpriority="high"><?php endif; ?>
 </head>
-<body class="zone-<?= e($zone) ?>">
+<body class="zone-<?= e($zone) ?><?= !empty($o['classe']) ? ' ' . e($o['classe']) : '' ?>">
 <a class="skip" href="#contenu">Aller au contenu</a>
+<span class="sentinelle-haut" aria-hidden="true"></span>
 <header class="topbar">
   <div class="wrap topbar-in">
     <a class="brand" href="<?= e(url('index.php')) ?>">
       <img src="<?= e(asset('assets/img/logo.jpg')) ?>" alt="" width="44" height="44">
       <span><strong>Servants de messe</strong><small>Secteur Père Francis Yapo Yapo</small></span>
     </a>
-    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu" aria-label="Ouvrir le menu"><?= icone('menu', 24) ?></button>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu"><?= icone('menu', 22) ?><span class="sr">Menu</span></button>
     <nav id="menu" class="menu" aria-label="Navigation principale">
       <?php
       $liens = [
@@ -80,18 +124,16 @@ function page_header(string $titre, array $o = []): void
   <div class="subbar"><div class="wrap subbar-in">
     <span><?= icone('cadenas', 16) ?> Espace formateurs · <strong><?= e($p['nom']) ?></strong></span>
     <nav aria-label="Espace formateurs">
-      <a href="<?= e(url('formateur/index.php')) ?>">Les niveaux</a>
-      <a href="<?= e(url('formateur/cahier.php')) ?>">Cahier de suivi</a>
-      <a href="<?= e(url('formateur/comptes-rendus.php')) ?>">Comptes rendus</a>
-      <a href="<?= e(url('formateur/import.php')) ?>">Importer la liste</a>
-      <a href="<?= e(url('formateur/renvois.php')) ?>">Servants renvoyés</a>
-      <form method="post" action="<?= e(url('deconnexion.php')) ?>"><?= csrf_field() ?><button class="link">Déconnexion</button></form>
+      <?php foreach (['formateur/index.php' => 'Les niveaux', 'formateur/cahier.php' => 'Cahier de suivi', 'formateur/comptes-rendus.php' => 'Comptes rendus', 'formateur/import.php' => 'Importer la liste', 'formateur/renvois.php' => 'Servants renvoyés'] as $h => $t): ?>
+        <a href="<?= e(url($h)) ?>"<?= basename($_SERVER['SCRIPT_NAME'] ?? '') === basename($h) ? ' aria-current="page"' : '' ?>><?= e($t) ?></a>
+      <?php endforeach; ?>
+      <form method="post" action="<?= e(url('deconnexion.php')) ?>"><?= csrf_field() ?><button class="link">Se déconnecter</button></form>
     </nav>
   </div></div>
   <?php elseif ($zone === 'membre' && ($m = membre_connecte())): ?>
   <div class="subbar"><div class="wrap subbar-in">
     <span><?= icone('utilisateur', 16) ?> Espace membre · <strong><?= e($m['nom'] . ' ' . $m['prenoms']) ?></strong></span>
-    <nav aria-label="Espace membre"><form method="post" action="<?= e(url('deconnexion.php')) ?>"><?= csrf_field() ?><button class="link">Déconnexion</button></form></nav>
+    <nav aria-label="Espace membre"><form method="post" action="<?= e(url('deconnexion.php')) ?>"><?= csrf_field() ?><button class="link">Se déconnecter</button></form></nav>
   </div></div>
   <?php elseif ($zone === 'suivi' && suivi_connecte()): ?>
   <div class="subbar subbar-suivi"><div class="wrap subbar-in">
@@ -100,26 +142,27 @@ function page_header(string $titre, array $o = []): void
       <a href="<?= e(url('suivi/index.php')) ?>">Les paroisses</a>
       <a href="<?= e(url('suivi/index.php#libres')) ?>">Samedis sans séance</a>
       <a href="<?= e(url('suivi/profil.php')) ?>">Mon profil</a>
-      <form method="post" action="<?= e(url('suivi/deconnexion.php')) ?>"><?= csrf_field() ?><button class="link">Déconnexion</button></form>
-    </nav>
-  </div></div>
-  <?php elseif ($zone === 'admin' && admin_connecte()): ?>
-  <div class="subbar subbar-admin"><div class="wrap subbar-in">
-    <span><?= icone('cle', 16) ?> Administration du secteur</span>
-    <nav aria-label="Administration">
-      <a href="<?= e(url('admin/index.php')) ?>">Tableau de bord</a>
-      <a href="<?= e(url('admin/publications.php')) ?>">Publications</a>
-      <a href="<?= e(url('admin/bilan.php')) ?>">Bilan</a>
-      <a href="<?= e(url('admin/exports.php')) ?>">Impressions et exports</a>
-      <a href="<?= e(url('admin/nouvelles.php')) ?>">Nouvelles</a>
-      <a href="<?= e(url('admin/paroisses.php')) ?>">Paroisses</a>
-      <a href="<?= e(url('admin/reglages.php')) ?>">Réglages</a>
-      <form method="post" action="<?= e(url('admin/deconnexion.php')) ?>"><?= csrf_field() ?><button class="link">Quitter</button></form>
+      <form method="post" action="<?= e(url('suivi/deconnexion.php')) ?>"><?= csrf_field() ?><button class="link">Se déconnecter</button></form>
     </nav>
   </div></div>
   <?php endif; ?>
 </header>
 <?php
+    if ($ZONE_PAGE === 'admin-shell') {
+        $courant = 'admin/' . basename($_SERVER['SCRIPT_NAME'] ?? '');
+        echo '<div class="admin-shell"><aside class="admin-nav" aria-label="Menu de l’administration">';
+        echo '<button type="button" class="admin-nav-btn" aria-expanded="false" aria-controls="admin-menu">' . icone('menu', 18) . ' Menu de l’administration</button>';
+        echo '<nav id="admin-menu" class="admin-menu">';
+        foreach (MENU_ADMIN as $groupe => $items) {
+            if ($groupe !== '') echo '<span class="admin-groupe">' . e($groupe) . '</span>';
+            foreach ($items as [$h, $t, $ic]) {
+                echo '<a href="' . e(url($h)) . '"' . ($courant === $h ? ' aria-current="page"' : '') . '>' . icone($ic, 18) . '<span>' . e($t) . '</span></a>';
+            }
+        }
+        echo '<span class="admin-groupe"></span><a href="' . e(url('index.php')) . '">' . icone('oeil', 18) . '<span>Voir le site</span></a>';
+        echo '<form method="post" action="' . e(url('admin/deconnexion.php')) . '">' . csrf_field() . '<button class="link">' . icone('cadenas', 18) . '<span>Quitter l’administration</span></button></form>';
+        echo '</nav></aside><div class="admin-main">';
+    }
     $f = flashes();
     if ($zone === 'formateur' && !array_filter($f, fn($x) => $x[0] === 'err') && ($pp = formateur_paroisse()) && ($r = rappel_cahier((int)$pp['id']))) {
         $f[] = [$r[0] === 'info' ? 'ok' : $r[0], $r[1]];
@@ -127,46 +170,81 @@ function page_header(string $titre, array $o = []): void
     if ($f) {
         echo '<div class="wrap flashes" role="status">';
         foreach ($f as [$t, $msg]) {
-            echo '<div class="flash flash-' . e($t) . '">' . e($msg) . '</div>';
+            echo '<div class="flash flash-' . e($t) . '">' . icone($t === 'ok' ? 'check' : 'cadenas', 18) . '<span>' . e($msg) . '</span></div>';
         }
         echo '</div>';
     }
     echo '<div id="contenu"></div>';
 }
 
+/** En-tête de page commun : titre, phrase d’explication, actions éventuelles à droite. */
+function entete_page(string $titre, string $explication = '', string $surtitre = '', string $actions = ''): string
+{
+    return '<header class="page-title">'
+        . ($surtitre !== '' ? '<span class="kicker">' . e($surtitre) . '</span>' : '')
+        . '<div class="page-title-ligne"><h1>' . e($titre) . '</h1>' . ($actions !== '' ? '<div class="row">' . $actions . '</div>' : '') . '</div>'
+        . ($explication !== '' ? '<p>' . e($explication) . '</p>' : '')
+        . '</header>';
+}
+
 function page_footer(): void
 {
-    $tel = reglage('contact_tel', '');
-    $mail = reglage('contact_mail', '');
+    global $ZONE_PAGE;
+    if ($ZONE_PAGE === 'admin-shell') {
+        echo '</div></div>';
+    }
+    $tel = texte('contact_tel');
+    $mail = texte('contact_mail');
+    $adresse = texte('contact_adresse');
+    $horaires = texte('contact_horaires');
+    $reseaux = array_filter([
+        'facebook' => ['Facebook', texte('reseau_facebook')],
+        'whatsapp' => ['WhatsApp', texte('reseau_whatsapp')],
+        'youtube' => ['YouTube', texte('reseau_youtube')],
+        'tiktok' => ['TikTok', texte('reseau_tiktok')],
+    ], fn($r) => preg_match('#^https?://#i', $r[1]));
+    $public = !in_array($ZONE_PAGE, ['admin-shell'], true);
     ?>
-<footer class="footer">
+<footer class="footer<?= $public ? '' : ' footer-court' ?>">
+  <svg class="footer-vague" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60V28c180-24 360-30 540-12s360 26 540 8 270-26 360-14v50z"/></svg>
   <div class="wrap footer-in">
     <div class="footer-brand">
-      <img src="<?= e(asset('assets/img/logo.jpg')) ?>" alt="" width="72" height="72">
+      <img src="<?= e(asset('assets/img/logo.jpg')) ?>" alt="" width="76" height="76" loading="lazy">
       <div>
-        <strong>Coordination sectorielle des servants de messe</strong>
-        <span>Secteur Père Francis Yapo Yapo d’Adzopé</span>
-        <span>Diocèse d’Agboville · Côte d’Ivoire</span>
+        <strong><?= e(texte('pied_nom')) ?></strong>
+        <?php foreach (['pied_ligne1', 'pied_ligne2'] as $l): if (texte($l) !== ''): ?><span><?= e(texte($l)) ?></span><?php endif; endforeach; ?>
       </div>
     </div>
-    <nav class="footer-col" aria-label="Pied de page">
-      <strong>Navigation</strong>
-      <a href="<?= e(url('nouvelles.php')) ?>">Nouvelles</a>
-      <a href="<?= e(url('paroisses.php')) ?>">Paroisses</a>
-      <a href="<?= e(url('membre.php')) ?>">Espace membre</a>
-      <a href="<?= e(url('classement.php')) ?>">Classement général</a>
-      <a href="<?= e(url('tableau-honneur.php')) ?>">Tableau d’honneur</a>
-      <a href="<?= e(url('suivi/connexion.php')) ?>" style="opacity:.7">Espace suivi (accès par code)</a>
-    </nav>
     <div class="footer-col">
       <strong>Contact</strong>
-      <span>Adzopé, Côte d’Ivoire</span>
-      <?php if ($tel): ?><a href="tel:<?= e(preg_replace('/[^0-9+]/', '', $tel)) ?>"><?= e($tel) ?></a><?php endif; ?>
-      <?php if ($mail): ?><a href="mailto:<?= e($mail) ?>"><?= e($mail) ?></a><?php endif; ?>
+      <?php if ($adresse !== ''): ?><span class="footer-ligne"><?= icone('lieu', 16) ?><?= e($adresse) ?></span><?php endif; ?>
+      <?php if ($tel !== ''): ?><a class="footer-ligne" href="tel:<?= e(preg_replace('/[^0-9+]/', '', $tel)) ?>"><?= icone('telephone', 16) ?><?= e($tel) ?></a><?php endif; ?>
+      <?php if ($mail !== ''): ?><a class="footer-ligne" href="mailto:<?= e($mail) ?>"><?= icone('mail', 16) ?><?= e($mail) ?></a><?php endif; ?>
+      <?php if ($horaires !== ''): ?><span class="footer-ligne"><?= icone('horloge', 16) ?><span><?= nl2br(e($horaires)) ?></span></span><?php endif; ?>
     </div>
+    <nav class="footer-col" aria-label="Pied de page">
+      <strong>Le site</strong>
+      <a href="<?= e(url('index.php')) ?>">Accueil</a>
+      <a href="<?= e(url('nouvelles.php')) ?>">Nouvelles</a>
+      <a href="<?= e(url('paroisses.php')) ?>">Paroisses</a>
+      <a href="<?= e(url('classement.php')) ?>">Classement général</a>
+      <a href="<?= e(url('tableau-honneur.php')) ?>">Tableau d’honneur</a>
+    </nav>
+    <?php if ($reseaux): ?>
+    <div class="footer-col">
+      <strong>Nous suivre</strong>
+      <div class="reseaux">
+        <?php foreach ($reseaux as $k => [$nom, $lien]): ?><a href="<?= e($lien) ?>" rel="noopener" target="_blank" aria-label="<?= e($nom) ?> (nouvel onglet)"><?= icone($k, 20) ?></a><?php endforeach; ?>
+      </div>
+    </div>
+    <?php endif; ?>
   </div>
-  <div class="wrap footer-bas">© <?= date('Y') ?> Coordination sectorielle des servants de messe · Secteur Père Francis Yapo Yapo d’Adzopé</div>
+  <div class="wrap footer-bas">© <?= date('Y') ?> <?= e(texte('pied_copyright')) ?></div>
 </footer>
+<a class="haut-de-page" href="#contenu" aria-label="Revenir en haut de la page">
+  <span class="anneau" aria-hidden="true"><span class="moitie moitie-d"><i></i></span><span class="moitie moitie-g"><i></i></span></span>
+  <?= icone('haut', 20) ?>
+</a>
 <script src="<?= e(asset('assets/js/app.js')) ?>" defer></script>
 </body>
 </html>

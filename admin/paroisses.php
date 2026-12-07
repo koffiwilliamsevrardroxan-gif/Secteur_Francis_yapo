@@ -12,11 +12,22 @@ if (is_post()) {
             if ($p) {
                 $code = strtoupper(preg_replace('/[^A-Za-z]/', '', post('code')));
                 if (strlen($code) !== 3) throw new RuntimeException('Le code doit faire exactement 3 lettres.');
-                $photo = enregistrer_image($_FILES['photo'] ?? ['error' => UPLOAD_ERR_NO_FILE], 'paroisses');
-                q('UPDATE paroisses SET nom = ?, code = ?, aumonier = ?' . ($photo ? ', photo = ?' : '') . ' WHERE id = ?',
-                    array_merge([mb_substr(post('nom'), 0, 150), $code, mb_substr(post('aumonier'), 0, 120)], $photo ? [$photo] : [], [$p['id']]));
-                if ($photo && $p['photo']) @unlink(ROOT_DIR . '/uploads/paroisses/' . $p['photo']);
-                flash('Paroisse modifiée.');
+                q('UPDATE paroisses SET nom = ?, code = ?, aumonier = ? WHERE id = ?', [mb_substr(post('nom'), 0, 150), $code, mb_substr(post('aumonier'), 0, 120), $p['id']]);
+                flash('Paroisse « ' . post('nom') . ' » enregistrée.');
+            }
+        } elseif ($a === 'photo') {
+            $p = one('SELECT * FROM paroisses WHERE id = ?', [(int)post('id')]);
+            $photo = $p ? enregistrer_image($_FILES['photo'] ?? ['error' => UPLOAD_ERR_NO_FILE], 'paroisses') : null;
+            if (!$photo) throw new RuntimeException('Choisissez la nouvelle photo avant d’enregistrer.');
+            q('UPDATE paroisses SET photo = ? WHERE id = ?', [$photo, $p['id']]);
+            retirer_fichier($p['photo'], 'paroisses');
+            flash('Photo de la paroisse « ' . $p['nom'] . ' » changée.');
+        } elseif ($a === 'photo_sup') {
+            $p = one('SELECT * FROM paroisses WHERE id = ?', [(int)post('id')]);
+            if ($p && $p['photo']) {
+                q('UPDATE paroisses SET photo = NULL WHERE id = ?', [$p['id']]);
+                retirer_fichier($p['photo'], 'paroisses');
+                flash('Photo retirée : « ' . $p['nom'] . ' » s’affiche maintenant avec un dégradé bleu.', 'warn');
             }
         } elseif ($a === 'mdp') {
             $pw = post('mdp');
@@ -46,7 +57,7 @@ if (is_post()) {
     } catch (Throwable $e) {
         flash($e->getMessage(), 'err');
     }
-    redirect('admin/paroisses.php');
+    redirect('admin/paroisses.php' . (post('id') !== '' && post('action') !== 'supprimer' ? '#paroisse-' . (int)post('id') : ''));
 }
 
 $recherche = get('q');
@@ -56,7 +67,7 @@ foreach (all("SELECT paroisse_id, COUNT(*) c FROM membres WHERE statut = 'actif'
 page_header('Paroisses', ['zone' => 'admin']);
 ?>
 <main class="wrap section stack" style="gap:24px">
-  <div class="page-title" style="margin:0"><span class="kicker">Administration</span><h1>Paroisses</h1><p>Nom, code (3 lettres, utilisé dans les identifiants), photo, aumônier de paroisse et mot de passe commun des formateurs.</p></div>
+  <?= entete_page('Paroisses', 'Pour chaque paroisse : sa photo (affichée sur l’accueil, sa fiche et l’espace des formateurs), son nom, son code de 3 lettres (utilisé dans les identifiants), son aumônier et le mot de passe commun des formateurs.', 'Formation') ?>
 
   <form method="get" class="card row" style="align-items:flex-end">
     <div class="field" style="flex:1 1 320px"><label for="q">Retrouver un membre ou son identifiant</label><input id="q" name="q" value="<?= e($recherche) ?>" placeholder="Nom, prénom ou identifiant"></div>
@@ -70,26 +81,41 @@ page_header('Paroisses', ['zone' => 'admin']);
   <?php endif; ?>
 
   <?php foreach (paroisses() as $p): ?>
-    <section class="card row" style="align-items:flex-start;gap:20px">
-      <div style="width:120px;height:96px;border-radius:12px;overflow:hidden;background:var(--sky-100);color:var(--blue-600);display:flex;align-items:center;justify-content:center;flex:none"><?php if ($p['photo']): ?><img src="<?= e(photo_url($p['photo'], 'paroisses')) ?>" alt="" style="width:100%;height:100%;object-fit:cover"><?php else: ?><?= icone('eglise', 36) ?><?php endif; ?></div>
-      <form method="post" enctype="multipart/form-data" class="stack" style="flex:2 1 420px;gap:10px">
+    <?php $i = (int)$p['id']; ?>
+    <section class="card stack" style="gap:18px" id="paroisse-<?= $i ?>">
+      <div class="apercu-photo">
+        <div class="vignette"><?= visuel_paroisse($p, 'parish-visual', true, true) ?></div>
+        <div class="vignette apercu-nouvelle" id="ap-<?= $i ?>"><img alt="Aperçu de la nouvelle photo"></div>
+        <div class="stack" style="gap:8px;flex:1 1 260px">
+          <h2 style="margin:0"><span class="code muted"><?= e($p['code']) ?></span> <?= e($p['nom']) ?></h2>
+          <form method="post" enctype="multipart/form-data" class="row" style="gap:8px;align-items:center"><?= csrf_field() ?><input type="hidden" name="action" value="photo"><input type="hidden" name="id" value="<?= $i ?>">
+            <label class="btn btn-ghost btn-sm" style="cursor:pointer"><?= icone('photo', 16) ?> <?= $p['photo'] ? 'Changer la photo' : 'Ajouter une photo' ?><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required data-apercu="ap-<?= $i ?>" class="sr-only"></label>
+            <button class="btn btn-sm">Enregistrer la photo</button>
+          </form>
+          <?php if ($p['photo']): ?>
+          <form method="post" data-confirm="Retirer la photo de cette paroisse ? Elle s’affichera avec un dégradé bleu."><?= csrf_field() ?><input type="hidden" name="action" value="photo_sup"><input type="hidden" name="id" value="<?= $i ?>"><button class="btn btn-danger btn-sm"><?= icone('corbeille', 16) ?> Retirer la photo</button></form>
+          <?php endif; ?>
+        </div>
+      </div>
+      <div class="row" style="align-items:flex-start;gap:20px">
+      <form method="post" class="stack" style="flex:2 1 420px;gap:10px">
         <?= csrf_field() ?><input type="hidden" name="action" value="modifier"><input type="hidden" name="id" value="<?= (int)$p['id'] ?>">
         <div class="row" style="align-items:flex-end">
-          <div class="field" style="flex:2 1 260px"><label>Nom</label><input name="nom" value="<?= e($p['nom']) ?>" required></div>
-          <div class="field" style="width:90px"><label>Code</label><input name="code" value="<?= e($p['code']) ?>" maxlength="3" required class="code" style="text-transform:uppercase"></div>
+          <div class="field" style="flex:2 1 260px"><label for="n-<?= $i ?>">Nom</label><input id="n-<?= $i ?>" name="nom" value="<?= e($p['nom']) ?>" required></div>
+          <div class="field" style="width:90px"><label for="c-<?= $i ?>">Code</label><input id="c-<?= $i ?>" name="code" value="<?= e($p['code']) ?>" maxlength="3" required class="code" style="text-transform:uppercase"></div>
         </div>
         <div class="row" style="align-items:flex-end">
-          <div class="field" style="flex:1 1 220px"><label>Aumônier de paroisse (pour les signatures)</label><input name="aumonier" value="<?= e((string)$p['aumonier']) ?>" placeholder="Nom de l’aumônier"></div>
-          <div class="field" style="flex:1 1 220px"><label>Photo</label><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" style="padding:8px"></div>
+          <div class="field" style="flex:1 1 220px"><label for="a-<?= $i ?>">Aumônier de paroisse (pour les signatures)</label><input id="a-<?= $i ?>" name="aumonier" value="<?= e((string)$p['aumonier']) ?>" placeholder="Nom de l’aumônier"></div>
           <button class="btn btn-sm">Enregistrer</button>
         </div>
         <span class="muted small"><?= $counts[$p['id']] ?? 0 ?> membres actifs · mot de passe changé <?= $p['mdp_change_le'] ? 'le ' . e(date_fr($p['mdp_change_le'])) : 'jamais' ?></span>
       </form>
       <div class="stack" style="flex:1 1 240px;gap:10px">
         <form method="post" class="row" style="align-items:flex-end"><?= csrf_field() ?><input type="hidden" name="action" value="mdp"><input type="hidden" name="id" value="<?= (int)$p['id'] ?>">
-          <div class="field" style="flex:1 1 160px"><label>Nouveau mot de passe des formateurs</label><input name="mdp" minlength="8" required autocomplete="off"></div><button class="btn btn-sm">Changer</button></form>
+          <div class="field" style="flex:1 1 160px"><label for="m-<?= $i ?>">Nouveau mot de passe des formateurs</label><input id="m-<?= $i ?>" name="mdp" minlength="8" required autocomplete="off"></div><button class="btn btn-sm">Changer</button></form>
         <form method="post" class="row" style="align-items:flex-end" data-confirm="Supprimer la paroisse, ses membres et toutes leurs notes ? Action définitive."><?= csrf_field() ?><input type="hidden" name="action" value="supprimer"><input type="hidden" name="id" value="<?= (int)$p['id'] ?>">
-          <div class="field" style="flex:1 1 140px"><label>Supprimer : tapez <span class="code"><?= e($p['code']) ?></span></label><input name="confirmation" autocomplete="off"></div><button class="btn btn-danger btn-sm">Supprimer</button></form>
+          <div class="field" style="flex:1 1 140px"><label for="s-<?= $i ?>">Supprimer : tapez <span class="code"><?= e($p['code']) ?></span></label><input id="s-<?= $i ?>" name="confirmation" autocomplete="off"></div><button class="btn btn-danger btn-sm">Supprimer</button></form>
+      </div>
       </div>
     </section>
   <?php endforeach; ?>

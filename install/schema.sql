@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS paroisses (
   aumonier VARCHAR(120) NULL,
   mdp_hash VARCHAR(255) NOT NULL,
   mdp_change_le DATETIME NULL,
+  debloque_le DATETIME NULL,
   ordre INT NOT NULL DEFAULT 0,
   UNIQUE KEY uq_paroisse_code (code),
   UNIQUE KEY uq_paroisse_nom (nom)
@@ -199,4 +200,19 @@ CREATE TABLE IF NOT EXISTS bandeau (
   legende VARCHAR(150) NULL,
   ordre INT NOT NULL DEFAULT 0,
   cree_le DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------- Version 5 : photos de toutes les sections de l’accueil ----------
+-- section : bandeau, bureau, activites, aubes
+-- fichier : « defaut:nom.jpg » (assets/img/accueil, livré avec le site) ou nom d’un fichier de uploads/accueil
+
+CREATE TABLE IF NOT EXISTS accueil_photos (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  section VARCHAR(20) NOT NULL,
+  fichier VARCHAR(160) NOT NULL,
+  legende VARCHAR(200) NULL,
+  ordre INT NOT NULL DEFAULT 0,
+  mise_en_avant TINYINT(1) NOT NULL DEFAULT 0,
+  cree_le DATETIME NOT NULL,
+  KEY k_accueil_section (section, ordre)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

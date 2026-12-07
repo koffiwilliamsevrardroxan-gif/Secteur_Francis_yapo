@@ -26,7 +26,7 @@ if (is_post()) {
                 flash('Pour rejeter, écrivez un commentaire : il est envoyé à la paroisse.', 'err');
             } else {
                 q("UPDATE $table SET statut = 'rejete', commentaire_suivi = ?, decide_le = ?, lu_le = COALESCE(lu_le, ?) WHERE id = ?", [mb_substr(post('commentaire'), 0, 1000), now(), now(), $id]);
-                flash($table === 'cahiers' ? 'Rejeté. La paroisse reçoit votre commentaire et doit renvoyer le cahier sous 7 jours.' : 'Rejeté. La paroisse reçoit votre commentaire.', 'warn');
+                flash($table === 'cahiers' ? 'Rejeté. La paroisse reçoit votre commentaire et doit renvoyer le cahier sous ' . delai_cahier_rejete() . ' jour(s).' : 'Rejeté. La paroisse reçoit votre commentaire.', 'warn');
             }
         } elseif ($a === 'vu') {
             q("UPDATE $table SET lu_le = COALESCE(lu_le, ?) WHERE id = ?", [now(), $id]);
@@ -51,7 +51,7 @@ $lignes = $onglet === 'cahiers'
     : all("SELECT * FROM comptes_rendus WHERE $w ORDER BY date_activite DESC, id DESC", $prm);
 $nCr = (int)val("SELECT COUNT(*) FROM comptes_rendus WHERE paroisse_id = ? AND statut = 'en_attente'", [$pid]);
 $nCa = (int)val("SELECT COUNT(*) FROM cahiers WHERE paroisse_id = ? AND statut = 'en_attente'", [$pid]);
-$manquants = array_filter(samedis_paroisse($pid), fn($s) => in_array($s['etat'], ['retard', 'bloquant', 'aujourdhui', 'rejete'], true));
+$manquants = array_filter(samedis_paroisse($pid), fn($s) => in_array($s['etat'], ['retard', 'bloquant', 'aujourdhui', 'rejete', 'manquant'], true));
 $STATUT = ['en_attente' => ['En attente', 'pill-orange'], 'approuve' => ['Approuvé', 'pill-ok'], 'rejete' => ['Rejeté', 'pill-err']];
 $type = $onglet === 'cahiers' ? 'cahier' : 'cr';
 $dossier = $onglet === 'cahiers' ? 'cahiers' : 'comptes-rendus';
@@ -62,7 +62,7 @@ page_header($p['nom'] . ' · Suivi', ['zone' => 'suivi']);
 <main class="wrap section stack" style="gap:20px">
   <a href="<?= e(url('suivi/index.php')) ?>" class="small" style="font-weight:700;text-decoration:none">← Toutes les paroisses</a>
   <section class="card row" style="gap:18px;padding:16px">
-    <div style="width:92px;height:72px;border-radius:12px;overflow:hidden;background:var(--sky-100);color:var(--blue-600);display:flex;align-items:center;justify-content:center;flex:none"><?php if ($p['photo']): ?><img src="<?= e(photo_url($p['photo'], 'paroisses')) ?>" alt="" style="width:100%;height:100%;object-fit:cover"><?php else: ?><?= icone('eglise', 32) ?><?php endif; ?></div>
+    <div class="vignette-paroisse"><?= visuel_paroisse($p, 'parish-visual', false) ?></div>
     <div class="stack" style="gap:4px;flex:1 1 300px">
       <h1 style="font-size:1.7rem"><?= e($p['nom']) ?></h1>
       <span class="muted small"><?= paroisse_bloquee($pid) ? '<span class="pill pill-err">' . icone('cadenas', 11) . ' Espace des notes bloqué</span> ' : '' ?><?= $manquants ? count($manquants) . ' samedi(s) sans cahier valide : ' . e(implode(', ', array_map(fn($s) => date_fr($s['samedi']), $manquants))) : 'Tous les cahiers attendus sont envoyés.' ?></span>

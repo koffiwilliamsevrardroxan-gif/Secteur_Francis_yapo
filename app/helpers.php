@@ -341,6 +341,10 @@ function fichiers_multiples(string $champ): array
 
 function photo_url(?string $fichier, string $dossier): ?string
 {
+    if ($fichier && str_starts_with($fichier, 'defaut:')) {
+        // Photo livrée avec le site (assets/img/accueil)
+        return asset('assets/img/accueil/' . substr($fichier, 7));
+    }
     return $fichier ? url('uploads/' . $dossier . '/' . $fichier) : null;
 }
 
@@ -392,7 +396,7 @@ function paroisses(): array
     return all('SELECT * FROM paroisses ORDER BY ordre, nom');
 }
 
-const VERSION_BASE = 4;
+const VERSION_BASE = 6;
 
 /** Met à jour la base d’un site déjà installé (nouvelles tables), une seule fois. */
 function migrer_base(): void
@@ -416,9 +420,12 @@ function migrer_base(): void
             // Le suivi du cahier commence au prochain samedi : personne n’est bloqué d’office.
             set_reglage('cahier_debut', date('Y-m-d', strtotime('next saturday', strtotime('yesterday'))));
         }
+        migrer_accueil_v5();
+        migrer_accueil_v6();
         set_reglage('version_base', (string)VERSION_BASE);
     } catch (Throwable $e) {
-        // base non installée
+        // base non installée, ou mise à jour interrompue : elle sera retentée au prochain chargement
+        error_log('migrer_base : ' . $e->getMessage());
     }
 }
 

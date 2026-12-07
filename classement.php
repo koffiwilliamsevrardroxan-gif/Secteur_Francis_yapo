@@ -9,55 +9,75 @@ if ($publies) {
     foreach ($publies as $s) if ((int)$s['id'] === $sid) $sem = $s;
     $sem = $sem ?? $publies[0];
 }
-page_header('Classement général', ['actif' => 'classement']);
-?>
-<main class="wrap section">
-  <div class="row between" style="align-items:flex-end;margin-bottom:24px">
-    <div class="page-title" style="margin:0">
-      <span class="kicker">Publié par l’administration du secteur</span>
-      <h1>Classement général</h1>
-      <p>Les 3 premiers de chaque niveau dans tout le secteur, et le classement des paroisses.</p>
-    </div>
-    <?= $sem ? select_semestre($sem, [], true, 'general') : '' ?>
-  </div>
 
+/** Initiales pour le médaillon du lauréat. */
+function initiales(string $nom, string $prenoms): string
+{
+    return mb_strtoupper(mb_substr(trim($nom), 0, 1) . mb_substr(trim($prenoms), 0, 1));
+}
+
+page_header('Classement général', ['actif' => 'classement', 'classe' => 'entete-transparente']);
+?>
+<section class="classement-hero">
+  <div class="classement-rayons" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="wrap classement-hero-in">
+    <span class="classement-trophee" aria-hidden="true"><?= icone('trophee', 46) ?></span>
+    <h1>Classement général</h1>
+    <?php if ($sem): ?>
+      <p class="classement-sem"><?= e(semestre_label($sem)) ?></p>
+      <div class="classement-filtre"><?= select_semestre($sem, [], true, 'general') ?></div>
+      <nav class="classement-niveaux" aria-label="Aller à un niveau">
+        <?php foreach (NIVEAUX as $code => $nom): ?><a href="#niv-<?= e($code) ?>"><?= e(NIVEAUX_COURTS[$code]) ?></a><?php endforeach; ?>
+        <a href="#paroisses">Paroisses</a>
+      </nav>
+    <?php endif; ?>
+  </div>
+</section>
+
+<main class="wrap section classement">
 <?php if (!$sem): ?>
-  <div class="empty"><?= icone('trophee', 40) ?><h2>Classement général bientôt disponible</h2><p>Il sera publié par l’administration à la fin du semestre.</p></div>
+  <div class="empty"><?= icone('trophee', 40) ?><h2>Bientôt disponible</h2><p>Le classement paraîtra à la fin du semestre.</p></div>
 <?php else: $sid = (int)$sem['id']; ?>
-  <div class="stack" style="gap:36px">
   <?php foreach (NIVEAUX as $code => $nom): $top = premiers_secteur($sid, $code); ?>
-    <section class="level-block">
-      <div class="level-title"><h2><?= e($nom) ?></h2></div>
-      <?php if (!$top): ?><p class="muted">Pas encore de membres classés.</p><?php else: ?>
-      <div class="podium">
-        <?php foreach ($top as $m): ?>
-          <div class="place<?= $m['rang'] === 1 ? ' p1' : '' ?>">
-            <?= medaille((int)$m['rang'], 56) ?>
-            <strong style="font-size:1.08rem"><?= e($m['nom'] . ' ' . $m['prenoms']) ?></strong>
-            <span class="muted small"><?= e($m['paroisse_nom']) ?></span>
-            <span class="avg"><?= fmt_note($m['moyenne']) ?><small class="muted" style="font-size:.9rem"> / 20</small></span>
-            <span class="small"><?= rang_label((int)$m['rang'], $m['exaequo']) ?></span>
-          </div>
+    <section class="niveau-bloc" id="niv-<?= e($code) ?>" aria-labelledby="t-<?= e($code) ?>">
+      <header class="niveau-tete" data-reveal>
+        <h2 id="t-<?= e($code) ?>"><?= e($nom) ?></h2>
+      </header>
+      <?php if (!$top): ?>
+        <p class="muted niveau-vide">Pas encore de servants classés à ce niveau.</p>
+      <?php else: ?>
+      <ol class="podium-scene" role="list">
+        <?php foreach ($top as $m): $r = (int)$m['rang']; ?>
+          <li class="podium-place rang-<?= min($r, 3) ?>">
+            <div class="podium-perso">
+              <div class="podium-medaille"><?= medaille($r, $r === 1 ? 64 : 52) ?></div>
+              <span class="podium-avatar" aria-hidden="true"><?= e(initiales($m['nom'], $m['prenoms'])) ?></span>
+              <strong class="podium-nom"><?= e($m['nom'] . ' ' . $m['prenoms']) ?></strong>
+              <span class="podium-paroisse"><?= e($m['paroisse_nom']) ?></span>
+              <span class="podium-moyenne"><b data-compte="<?= e(number_format((float)$m['moyenne'], 2, '.', '')) ?>" data-dec="2"><?= fmt_note($m['moyenne']) ?></b><small>/ 20</small></span>
+            </div>
+            <div class="podium-socle"><span><?= e(rang_label($r, (bool)$m['exaequo'])) ?></span></div>
+          </li>
         <?php endforeach; ?>
-      </div>
+      </ol>
       <?php endif; ?>
     </section>
   <?php endforeach; ?>
 
-    <section class="card">
-      <div class="card-head"><div><h2>Classement des paroisses</h2><p class="muted small">Quelle paroisse est la plus forte ? Moyenne des moyennes de ses servants classés · <?= e(semestre_label($sem)) ?></p></div></div>
-      <div class="table-wrap"><table class="t"><thead><tr><th>Rang</th><th>Paroisse</th><th class="num">Servants classés</th><th style="width:34%">Moyenne</th></tr></thead><tbody>
-      <?php foreach (classement_paroisses($sid) as $p): ?>
-        <tr class="<?= $p['rang'] === 1 ? 'first' : '' ?>">
-          <td class="strong"><?= rang_label($p['rang'], $p['exaequo']) ?></td>
-          <td class="strong"><?= e($p['nom']) ?></td>
-          <td class="num"><?= (int)$p['n'] ?></td>
-          <td><div class="row" style="gap:10px;flex-wrap:nowrap"><div class="bar" style="flex:1"><span style="width:<?= $p['moyenne'] !== null ? round($p['moyenne'] * 5, 1) : 0 ?>%"></span></div><strong style="min-width:52px;text-align:right"><?= fmt_note($p['moyenne']) ?></strong></div></td>
-        </tr>
+  <?php $cp = classement_paroisses($sid); ?>
+  <section class="niveau-bloc" id="paroisses" aria-labelledby="t-paroisses">
+    <header class="niveau-tete" data-reveal><h2 id="t-paroisses">Classement des paroisses</h2></header>
+    <ol class="palmares" role="list">
+      <?php foreach ($cp as $i => $p): $r = $p['rang']; ?>
+        <li class="palmares-ligne<?= $r !== null && $r <= 3 ? ' podium-' . $r : '' ?>" data-reveal style="--i:<?= min($i, 9) ?>">
+          <span class="palmares-rang"><?= $r !== null && $r <= 3 ? medaille((int)$r, 38) : '<b>' . e(rang_label($r)) . '</b>' ?></span>
+          <span class="palmares-nom"><strong><?= e($p['nom']) ?></strong><small><?= (int)$p['n'] ?> servant(s) classé(s)<?= !empty($p['exaequo']) ? ' · ex æquo' : '' ?></small></span>
+          <span class="palmares-barre" aria-hidden="true"><i style="--p:<?= $p['moyenne'] !== null ? round($p['moyenne'] / 20, 3) : 0 ?>"></i></span>
+          <span class="palmares-moyenne"><?= $p['moyenne'] !== null ? fmt_note($p['moyenne']) : '—' ?><small> / 20</small></span>
+        </li>
       <?php endforeach; ?>
-      </tbody></table></div>
-    </section>
-  </div>
+    </ol>
+  </section>
 <?php endif; ?>
 </main>
 <?php page_footer();
