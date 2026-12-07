@@ -6,6 +6,13 @@
   var sdaScroll = window.CSS && CSS.supports && CSS.supports('(animation-timeline: scroll()) and (animation-range: 0% 100%)');
   function tous(sel, racine) { return Array.prototype.slice.call((racine || document).querySelectorAll(sel)); }
 
+  // ---------- Entrée en cascade : --sibling-index pour les navigateurs sans sibling-index() ----------
+  if (!reduit && window.CSS && CSS.supports && !CSS.supports('animation-delay: calc(sibling-index() * 0.1s)')) {
+    tous('.zone-admin main.stack, .zone-suivi main.stack, .zone-formateur main.stack, .dossiers, .suivi-grille, .nouvelles-grille').forEach(function (liste) {
+      Array.prototype.forEach.call(liste.children, function (el, i) { el.style.setProperty('--sibling-index', i + 1); });
+    });
+  }
+
   // ---------- Menus (site et administration) ----------
   function bascule(btn, panneau) {
     if (!btn || !panneau) return;

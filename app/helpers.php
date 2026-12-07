@@ -160,6 +160,12 @@ function date_longue(?string $d): string
     return (int)date('j', $t) . ($d && date('j', $t) === '1' ? 'er' : '') . ' ' . $mois[(int)date('n', $t) - 1] . ' ' . date('Y', $t);
 }
 
+/** Mois abrégé à la française (« déc. », « mai ») pour les pastilles de date. */
+function mois_court(string $d): string
+{
+    return ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][(int)date('n', strtotime($d)) - 1];
+}
+
 function parse_note(string $s): array
 {
     $s = trim(str_replace(',', '.', $s));

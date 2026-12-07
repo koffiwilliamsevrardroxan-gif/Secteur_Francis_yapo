@@ -58,20 +58,27 @@ $dossier = $onglet === 'cahiers' ? 'cahiers' : 'comptes-rendus';
 $garde = fn() => '<input type="hidden" name="p" value="' . $pid . '"><input type="hidden" name="o" value="' . $onglet . '"><input type="hidden" name="du" value="' . e($du) . '"><input type="hidden" name="au" value="' . e($au) . '"><input type="hidden" name="st" value="' . e($st) . '">';
 
 page_header($p['nom'] . ' · Suivi', ['zone' => 'suivi']);
+$bloquee = paroisse_bloquee($pid);
+$pastille = fn(string $d): string => '<span class="dossier-jour">' . date('j', strtotime($d)) . '</span><span class="dossier-mois">' . e(mois_court($d)) . '</span><span class="dossier-an">' . date('Y', strtotime($d)) . '</span>';
 ?>
-<main class="wrap section stack" style="gap:20px">
-  <a href="<?= e(url('suivi/index.php')) ?>" class="small" style="font-weight:700;text-decoration:none">← Toutes les paroisses</a>
-  <section class="card row" style="gap:18px;padding:16px">
-    <div class="vignette-paroisse"><?= visuel_paroisse($p, 'parish-visual', false) ?></div>
-    <div class="stack" style="gap:4px;flex:1 1 300px">
-      <h1 style="font-size:1.7rem"><?= e($p['nom']) ?></h1>
-      <span class="muted small"><?= paroisse_bloquee($pid) ? '<span class="pill pill-err">' . icone('cadenas', 11) . ' Espace des notes bloqué</span> ' : '' ?><?= $manquants ? count($manquants) . ' samedi(s) sans cahier valide : ' . e(implode(', ', array_map(fn($s) => date_fr($s['samedi']), $manquants))) : 'Tous les cahiers attendus sont envoyés.' ?></span>
+<main class="wrap section stack suivi-page" style="gap:22px">
+  <a href="<?= e(url('suivi/index.php')) ?>" class="lien-retour"><?= icone('fleche', 15) ?> Toutes les paroisses</a>
+  <section class="bandeau-paroisse">
+    <div class="bandeau-paroisse-photo"><?= visuel_paroisse($p, 'parish-visual', false) ?></div>
+    <div class="bandeau-paroisse-texte">
+      <span class="kicker">Suivi de la paroisse</span>
+      <h1><?= e($p['nom']) ?></h1>
+      <div class="row" style="gap:8px">
+        <?php if ($bloquee): ?><span class="pill pill-err"><?= icone('cadenas', 11) ?> Espace des notes bloqué</span><?php endif; ?>
+        <?php if ($nCr + $nCa): ?><span class="pill pill-orange"><?= $nCr + $nCa ?> envoi(s) à traiter</span><?php else: ?><span class="pill pill-ok">Rien à traiter</span><?php endif; ?>
+      </div>
+      <p class="muted small"><?= $manquants ? count($manquants) . ' samedi(s) sans cahier valide : ' . e(implode(', ', array_map(fn($s) => date_fr($s['samedi']), $manquants))) : 'Tous les cahiers attendus sont envoyés.' ?></p>
     </div>
   </section>
 
   <nav class="tabs" aria-label="Rubriques">
-    <a class="tab" href="?p=<?= $pid ?>&o=activites"<?= $onglet === 'activites' ? ' aria-current="page"' : '' ?>>Activités (comptes rendus)<?= $nCr ? ' · ' . $nCr . ' en attente' : '' ?></a>
-    <a class="tab" href="?p=<?= $pid ?>&o=cahiers"<?= $onglet === 'cahiers' ? ' aria-current="page"' : '' ?>>Cahiers du samedi<?= $nCa ? ' · ' . $nCa . ' en attente' : '' ?></a>
+    <a class="tab" href="?p=<?= $pid ?>&o=activites"<?= $onglet === 'activites' ? ' aria-current="page"' : '' ?>>Comptes rendus d’activité<?= $nCr ? ' <b class="tab-compte">' . $nCr . '</b>' : '' ?></a>
+    <a class="tab" href="?p=<?= $pid ?>&o=cahiers"<?= $onglet === 'cahiers' ? ' aria-current="page"' : '' ?>>Cahiers du samedi<?= $nCa ? ' <b class="tab-compte">' . $nCa . '</b>' : '' ?></a>
   </nav>
 
   <form method="get" class="card filters">
@@ -85,46 +92,47 @@ page_header($p['nom'] . ' · Suivi', ['zone' => 'suivi']);
   </form>
 
   <?php if (!$lignes): ?>
-    <div class="empty"><p>Aucun envoi pour cette période.</p></div>
+    <div class="empty"><?= icone($onglet === 'cahiers' ? 'photo' : 'calendrier', 40) ?><h2>Aucun envoi</h2><p>Rien n’a été envoyé pour cette période.</p></div>
   <?php else: ?>
-  <div class="table-wrap">
-    <table class="t">
-      <thead><tr><th><?= $onglet === 'cahiers' ? 'Samedi' : 'Date' ?></th><?php if ($onglet === 'activites'): ?><th>Activité</th><?php endif; ?><th>Photos</th><th>Envoyé le</th><th>Statut</th><th style="min-width:300px">Décision</th></tr></thead>
-      <tbody>
-      <?php foreach ($lignes as $l): [$tl, $tc] = $STATUT[$l['statut']]; $photos = photos_de($type, (int)$l['id']); ?>
-        <tr<?= $l['lu_le'] ? '' : ' style="background:#FFFBF2"' ?>>
-          <td class="strong" style="white-space:nowrap"><?= e(date_fr($onglet === 'cahiers' ? $l['samedi'] : $l['date_activite'])) ?><?= $l['lu_le'] ? '' : '<br><span class="pill pill-info">Nouveau</span>' ?></td>
-          <?php if ($onglet === 'activites'): ?>
-            <td style="max-width:280px"><strong><?= e($l['titre']) ?></strong><?= $l['lieu'] ? '<br><span class="muted small">' . e($l['lieu']) . '</span>' : '' ?><?= $l['description'] ? '<p class="small" style="margin-top:4px;color:var(--ink-2)">' . nl2br(e($l['description'])) . '</p>' : '' ?></td>
+  <ol class="dossiers" role="list">
+    <?php foreach ($lignes as $l): [$tl, $tc] = $STATUT[$l['statut']]; $photos = photos_de($type, (int)$l['id']); $date = $onglet === 'cahiers' ? $l['samedi'] : $l['date_activite']; ?>
+      <li class="dossier etat-<?= e($l['statut']) ?><?= $l['lu_le'] ? '' : ' nouveau' ?>">
+        <div class="dossier-date"><?= $pastille($date) ?></div>
+        <div class="dossier-corps">
+          <div class="dossier-tete">
+            <h2><?= $onglet === 'cahiers' ? 'Cahier du ' . e(date_longue($date)) : e($l['titre']) ?></h2>
+            <span class="pill <?= $tc ?>"><?= e($tl) ?></span>
+            <?php if (!$l['lu_le']): ?><span class="pill pill-info">Nouveau</span><?php endif; ?>
+          </div>
+          <p class="muted small">Envoyé le <?= e(date_fr($l['cree_le'], true)) ?><?= $onglet === 'activites' && $l['lieu'] ? ' · ' . e($l['lieu']) : '' ?></p>
+          <?php if ($onglet === 'activites' && $l['description']): ?><p class="dossier-texte"><?= nl2br(e($l['description'])) ?></p><?php endif; ?>
+          <?php if ($onglet === 'cahiers' && $l['commentaire']): ?><p class="dossier-texte"><?= nl2br(e($l['commentaire'])) ?></p><?php endif; ?>
+          <?php if ($photos): ?>
+          <div class="thumbs dossier-photos" data-galerie="g<?= (int)$l['id'] ?>">
+            <?php foreach ($photos as $ph): $u = photo_url($ph['fichier'], $dossier); ?><button type="button" class="thumb" data-full="<?= e($u) ?>" aria-label="Agrandir la photo"><img src="<?= e($u) ?>" alt="" loading="lazy"></button><?php endforeach; ?>
+          </div>
           <?php endif; ?>
-          <td>
-            <div class="thumbs" data-galerie="g<?= (int)$l['id'] ?>">
-              <?php foreach ($photos as $ph): $u = photo_url($ph['fichier'], $dossier); ?><button type="button" class="thumb" data-full="<?= e($u) ?>" aria-label="Agrandir la photo"><img src="<?= e($u) ?>" alt="" loading="lazy"></button><?php endforeach; ?>
-            </div>
-            <?php if ($onglet === 'cahiers' && $l['commentaire']): ?><p class="small muted" style="margin-top:6px;max-width:260px"><?= nl2br(e($l['commentaire'])) ?></p><?php endif; ?>
-          </td>
-          <td class="small" style="white-space:nowrap"><?= e(date_fr($l['cree_le'], true)) ?></td>
-          <td><span class="pill <?= $tc ?>"><?= e($tl) ?></span><?php if ($l['commentaire_suivi']): ?><p class="small" style="margin-top:6px;max-width:220px">« <?= e($l['commentaire_suivi']) ?> »</p><?php endif; ?></td>
-          <td>
-            <?php if ($l['statut'] === 'en_attente'): ?>
-              <form method="post" class="stack" style="gap:6px"><?= csrf_field() ?><?= $garde() ?><input type="hidden" name="type" value="<?= $type ?>"><input type="hidden" name="id" value="<?= (int)$l['id'] ?>">
-                <textarea name="commentaire" rows="2" placeholder="Commentaire (obligatoire pour rejeter)" aria-label="Commentaire"></textarea>
-                <div class="row" style="gap:6px">
-                  <button class="btn btn-sm" name="action" value="approuver"><?= icone('check', 15) ?> Approuver</button>
-                  <button class="btn btn-danger btn-sm" name="action" value="rejeter">Rejeter</button>
-                  <?php if (!$l['lu_le']): ?><button class="btn btn-ghost btn-sm" name="action" value="vu">Marquer comme vu</button><?php endif; ?>
-                </div>
-              </form>
-            <?php else: ?>
-              <span class="muted small">Décidé le <?= e(date_fr($l['decide_le'], true)) ?></span>
-              <form method="post" style="margin-top:6px"><?= csrf_field() ?><?= $garde() ?><input type="hidden" name="type" value="<?= $type ?>"><input type="hidden" name="id" value="<?= (int)$l['id'] ?>"><button class="btn btn-ghost btn-sm" name="action" value="annuler">Annuler la décision</button></form>
-            <?php endif; ?>
-          </td>
-        </tr>
-      <?php endforeach; ?>
-      </tbody>
-    </table>
-  </div>
+          <?php if ($l['commentaire_suivi']): ?><blockquote class="dossier-avis">« <?= e($l['commentaire_suivi']) ?> »</blockquote><?php endif; ?>
+        </div>
+        <div class="dossier-decision">
+          <?php if ($l['statut'] === 'en_attente'): ?>
+            <form method="post" class="stack" style="gap:8px"><?= csrf_field() ?><?= $garde() ?><input type="hidden" name="type" value="<?= $type ?>"><input type="hidden" name="id" value="<?= (int)$l['id'] ?>">
+              <label class="small strong" for="c<?= (int)$l['id'] ?>">Votre réponse</label>
+              <textarea id="c<?= (int)$l['id'] ?>" name="commentaire" rows="3" placeholder="Commentaire (obligatoire pour rejeter)"></textarea>
+              <div class="row" style="gap:6px">
+                <button class="btn btn-sm" name="action" value="approuver"><?= icone('check', 15) ?> Approuver</button>
+                <button class="btn btn-danger btn-sm" name="action" value="rejeter">Rejeter</button>
+              </div>
+              <?php if (!$l['lu_le']): ?><button class="lien-discret" name="action" value="vu">Marquer comme vu</button><?php endif; ?>
+            </form>
+          <?php else: ?>
+            <p class="small"><span class="strong"><?= e($tl) ?></span> le <?= e(date_fr($l['decide_le'], true)) ?></p>
+            <form method="post"><?= csrf_field() ?><?= $garde() ?><input type="hidden" name="type" value="<?= $type ?>"><input type="hidden" name="id" value="<?= (int)$l['id'] ?>"><button class="btn btn-ghost btn-sm" name="action" value="annuler">Annuler la décision</button></form>
+          <?php endif; ?>
+        </div>
+      </li>
+    <?php endforeach; ?>
+  </ol>
   <?php endif; ?>
 </main>
 <?php page_footer();

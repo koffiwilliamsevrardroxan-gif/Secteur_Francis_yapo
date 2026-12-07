@@ -14,30 +14,33 @@ $prochaine = one("SELECT * FROM nouvelles WHERE statut = 'en_ligne' AND type = '
 $renvoisPublies = publie(0, 'renvois');
 $renvois = $renvoisPublies ? all("SELECT r.*, m.nom, m.prenoms, m.niveau, p.nom AS paroisse FROM renvois r JOIN membres m ON m.id = r.membre_id JOIN paroisses p ON p.id = m.paroisse_id WHERE r.statut = 'valide' ORDER BY r.date_renvoi DESC") : [];
 
-page_header('Nouvelles', ['actif' => 'nouvelles']);
+page_header('Nouvelles', ['actif' => 'nouvelles', 'classe' => 'entete-transparente']);
 $TYPES = ['a_venir' => ['À venir', 'pill-info'], 'realisee' => ['Réalisée', 'pill-ok'], 'annonce' => ['Annonce', 'pill-orange']];
 ?>
-<main class="wrap section">
-  <div class="row between" style="align-items:flex-end;margin-bottom:24px">
-    <div class="page-title" style="margin:0">
-      <span class="kicker">Diocèse d’Agboville · Secteur Père Francis Yapo Yapo</span>
-      <h1>Nouvelles du secteur</h1>
-    </div>
-    <nav class="tabs" aria-label="Rubriques">
+<section class="classement-hero nouvelles-hero">
+  <div class="classement-rayons" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="wrap classement-hero-in">
+    <h1>Nouvelles du secteur</h1>
+    <p class="classement-sem">Activités, annonces et récits des paroisses</p>
+    <nav class="tabs tabs-verre" aria-label="Rubriques">
       <?php foreach (['tout' => 'Toutes', 'a_venir' => 'À venir', 'realisee' => 'Réalisées', 'renvois' => 'Servants renvoyés'] as $k => $t): ?>
         <a class="tab" href="?f=<?= e($k) ?>"<?= $f === $k ? ' aria-current="page"' : '' ?>><?= e($t) ?></a>
       <?php endforeach; ?>
     </nav>
   </div>
+</section>
 
-  <?php if ($f !== 'renvois' && $f !== 'realisee' && $prochaine): ?>
-    <section class="next" style="margin-bottom:24px">
-      <div class="date"><b><?= date('d', strtotime($prochaine['date_evt'])) ?></b><span><?= e(mb_substr(explode(' ', date_longue($prochaine['date_evt']))[1], 0, 4)) ?>.</span></div>
-      <div class="stack" style="gap:6px;flex:1 1 400px">
-        <span class="kicker" style="color:var(--gold)">Prochaine activité</span>
-        <h3><?= e($prochaine['titre']) ?></h3>
-        <span style="color:#D6E8FA"><?= e(date_longue($prochaine['date_evt'])) ?><?= $prochaine['lieu'] ? ' · ' . e($prochaine['lieu']) : '' ?></span>
+<main class="wrap section nouvelles">
+  <?php if ($f !== 'renvois' && $f !== 'realisee' && $prochaine):
+      $dans = (int)round((strtotime($prochaine['date_evt']) - strtotime(date('Y-m-d'))) / 86400); ?>
+    <section class="prochaine" aria-labelledby="t-prochaine">
+      <div class="prochaine-date" aria-hidden="true"><b><?= date('j', strtotime($prochaine['date_evt'])) ?></b><span><?= e(mois_court($prochaine['date_evt'])) ?></span></div>
+      <div class="prochaine-texte">
+        <span class="prochaine-quand"><?= $dans <= 0 ? 'Aujourd’hui' : ($dans === 1 ? 'Demain' : 'Dans ' . $dans . ' jours') ?></span>
+        <h2 id="t-prochaine"><?= e($prochaine['titre']) ?></h2>
+        <p><?= e(date_longue($prochaine['date_evt'])) ?><?= $prochaine['lieu'] ? ' · ' . e($prochaine['lieu']) : '' ?></p>
       </div>
+      <a class="btn btn-orange btn-sm" href="#n<?= (int)$prochaine['id'] ?>">Lire l’annonce</a>
     </section>
   <?php endif; ?>
 
@@ -45,15 +48,18 @@ $TYPES = ['a_venir' => ['À venir', 'pill-info'], 'realisee' => ['Réalisée', '
     <?php if (!$items): ?>
       <div class="empty"><?= icone('calendrier', 40) ?><h2>Aucune nouvelle pour le moment</h2><p>Revenez bientôt.</p></div>
     <?php else: ?>
-    <div class="grid g3">
+    <div class="nouvelles-grille">
       <?php foreach ($items as $n): [$tl, $tc] = $TYPES[$n['type']]; ?>
         <article class="news" id="n<?= (int)$n['id'] ?>">
-          <div class="news-img"><?php if ($n['image']): ?><img src="<?= e(photo_url($n['image'], 'nouvelles')) ?>" alt="" loading="lazy"><?php else: ?><?= icone('photo', 36) ?><?php endif; ?><span class="pill <?= $tc ?>"><?= $tl ?></span></div>
+          <div class="news-img">
+            <?php if ($n['image']): ?><img src="<?= e(photo_url($n['image'], 'nouvelles')) ?>" alt="" loading="lazy"><?php else: ?><?= icone('photo', 36) ?><?php endif; ?>
+            <span class="news-pastille" aria-hidden="true"><b><?= date('j', strtotime($n['date_evt'])) ?></b><?= e(mois_court($n['date_evt'])) ?></span>
+            <span class="pill <?= $tc ?>"><?= $tl ?></span>
+          </div>
           <div class="news-body">
-            <span class="news-date"><?= icone('calendrier', 14) ?> <?= e(date_longue($n['date_evt'])) ?></span>
+            <span class="news-date"><?= icone('calendrier', 14) ?> <?= e(date_longue($n['date_evt'])) ?><?= $n['lieu'] ? ' · ' . e($n['lieu']) : '' ?></span>
             <h3><?= e($n['titre']) ?></h3>
-            <?php if ($n['lieu']): ?><span class="muted small"><?= e($n['lieu']) ?></span><?php endif; ?>
-            <?php if ($n['description']): ?><p style="color:var(--ink-2)"><?= nl2br(e($n['description'])) ?></p><?php endif; ?>
+            <?php if ($n['description']): ?><p><?= nl2br(e($n['description'])) ?></p><?php endif; ?>
           </div>
         </article>
       <?php endforeach; ?>
@@ -62,8 +68,8 @@ $TYPES = ['a_venir' => ['À venir', 'pill-info'], 'realisee' => ['Réalisée', '
   <?php endif; ?>
 
   <?php if ($f === 'renvois' || ($f === 'tout' && $renvois)): ?>
-    <section class="card" style="margin-top:28px">
-      <div class="card-head"><h2>Liste des servants de messe renvoyés</h2><?php if ($renvoisPublies): ?><span class="muted small">Publiée par l’administration le <?= e(date_fr($renvoisPublies)) ?></span><?php endif; ?></div>
+    <section class="card renvois-carte">
+      <div class="card-head"><h2>Servants de messe renvoyés</h2><?php if ($renvoisPublies): ?><span class="muted small">Liste du <?= e(date_fr($renvoisPublies)) ?></span><?php endif; ?></div>
       <?php if (!$renvois): ?>
         <p class="muted">Aucune liste publiée.</p>
       <?php else: ?>

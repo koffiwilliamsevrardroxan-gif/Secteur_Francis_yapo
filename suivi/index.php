@@ -41,25 +41,26 @@ page_header('Suivi des paroisses', ['zone' => 'suivi']);
     <p>Choisissez une paroisse pour voir ses activités et ses cahiers du samedi, les approuver ou les rejeter avec un commentaire. <?= $totAtt ? '<strong>' . $totAtt . ' envoi(s) attendent votre réponse.</strong>' : 'Tout est à jour.' ?></p>
   </div>
 
-  <section class="grid g3">
+  <section class="suivi-grille" aria-label="Paroisses">
     <?php foreach ($par as $p):
         $cr = $stat[$p['id']]['cr'] ?? ['att' => 0, 'rej' => 0, 'n' => 0];
         $ca = $stat[$p['id']]['ca'] ?? ['att' => 0, 'rej' => 0, 'n' => 0];
         $bl = paroisse_bloquee((int)$p['id']);
         $att = (int)$cr['att'] + (int)$ca['att'];
+        $etat = $bl ? 'bloquee' : ($att ? 'attente' : 'ajour');
     ?>
-      <a class="parish carte-vivante" href="<?= e(url('suivi/paroisse.php?p=' . $p['id'])) ?>" style="flex-direction:row;align-items:stretch">
-        <div class="parish-img" style="aspect-ratio:auto;width:110px;flex:none"><?= visuel_paroisse($p) ?></div>
-        <div class="parish-body" style="flex:1">
+      <a class="suivi-carte etat-<?= $etat ?>" href="<?= e(url('suivi/paroisse.php?p=' . $p['id'])) ?>">
+        <span class="suivi-carte-photo"><?= visuel_paroisse($p) ?></span>
+        <span class="suivi-carte-corps">
           <strong><?= e($p['nom']) ?></strong>
-          <div class="row" style="gap:6px">
+          <span class="row" style="gap:6px">
             <?php if ($att): ?><span class="pill pill-orange"><?= $att ?> à traiter</span><?php endif; ?>
             <?php if ($bl): ?><span class="pill pill-err"><?= icone('cadenas', 11) ?> bloquée</span><?php endif; ?>
             <?php if (!$att && !$bl): ?><span class="pill pill-ok">À jour</span><?php endif; ?>
-          </div>
-          <span class="muted small"><?= (int)$cr['n'] ?> activité(s) · <?= (int)$ca['n'] ?> cahier(s)</span>
-          <span class="parish-cta">Ouvrir <?= icone('fleche', 15) ?></span>
-        </div>
+          </span>
+          <span class="muted small"><?= (int)$cr['n'] ?> compte(s) rendu(s) · <?= (int)$ca['n'] ?> cahier(s)</span>
+        </span>
+        <span class="suivi-carte-fleche" aria-hidden="true"><?= icone('fleche', 18) ?></span>
       </a>
     <?php endforeach; ?>
   </section>
