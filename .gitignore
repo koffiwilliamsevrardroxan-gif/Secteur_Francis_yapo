@@ -8,3 +8,6 @@ uploads/comptes-rendus/*
 uploads/accueil/*
 !uploads/*/.gitkeep
 .DS_Store
+
+# Accès locaux (mots de passe) : jamais sur GitHub
+docs/acces-local.md
