@@ -171,19 +171,34 @@ Règles techniques pour toutes les animations :
 
 ## 3. Photos des paroisses
 
-- Attribue ces photos aux paroisses par défaut :
-  - `ST_CHARLE.jpeg` à Saint-Charles-Borromée d'Adzopé (CHA) ;
-  - `STE_MARIE_PHOTO.jpeg` à Sainte-Marie d'Adzopé (MAI) ;
-  - `JEAN PAUL.jpeg` à Saint-Jean-Paul II d'Adzopé (JEA) ;
-  - `st_MARTYRS.jpeg` à Saints-Martyrs de l'Ouganda d'Adzopé (MAR).
-- Attribue-les **seulement si la paroisse n'a pas déjà une photo**. Les autres paroisses gardent leur visuel actuel.
-- Sur `paroisses.php`, chaque carte affiche sa photo. En cliquant, on ouvre la fiche de la paroisse :
+**Paroisses qui ont une photo dans `images/`.** Choisis pour chacune la plus belle photo, d'après son nom, et mets-la comme photo de la paroisse :
+
+| Paroisse | Code | Photo |
+|---|---|---|
+| Saint-Charles-Borromée d'Adzopé | CHA | `ST_CHARLE.jpeg` |
+| Sainte-Marie d'Adzopé | MAI | `STE_MARIE_PHOTO.jpeg` |
+| Saint-Jean-Paul II d'Adzopé | JEA | `JEAN PAUL.jpeg` |
+| Saints-Martyrs de l'Ouganda d'Adzopé | MAR | `st_MARTYRS.jpeg` |
+
+- Ne remplace pas une photo déjà ajoutée par l'administrateur.
+- Ne prends **aucune autre image** du dossier `images/` pour les autres paroisses.
+
+**Les 6 autres paroisses** (MIC, PAU, JOS, THE, JAC, IMM) n'ont pas de photo pour l'instant. Garde le visuel par défaut actuel, mais rends-le élégant : dégradé bleu aux couleurs du logo avec le code de la paroisse. Je les ajouterai moi-même plus tard depuis l'administration.
+
+**Où la photo de la paroisse apparaît :**
+- sur `paroisses.php`, la carte de chaque paroisse montre sa photo. En cliquant, on ouvre la fiche de la paroisse :
   - grande photo ;
   - nom ;
   - code ;
   - aumônier ;
-  - nombre de servants.
-- L'administrateur change la photo dans *Administration › Paroisses*. Cette fonction existe déjà : rends-la plus visible, avec un aperçu.
+  - nombre de servants ;
+- dans l'**espace formateur** de la paroisse (`formateur/index.php`), un bandeau en haut affiche la photo, le nom de la paroisse et l'aumônier ;
+- dans l'**espace suivi**, sur la carte et la page de chaque paroisse.
+
+**Dans l'administration** (*Administration › Paroisses*), chaque paroisse doit montrer clairement :
+- sa photo actuelle en aperçu ;
+- un bouton « Changer la photo », avec l'aperçu de la nouvelle image avant l'enregistrement ;
+- un bouton « Retirer la photo », qui remet le visuel par défaut.
 
 ## 4. Pied de page
 
@@ -199,6 +214,8 @@ Règles techniques pour toutes les animations :
 - Toutes ces informations sont modifiables dans l'administration.
 
 ## 5. Restructurer et embellir toutes les pages
+
+Avec les skills **frontend-design** et **modern-web-guidance**, améliore tout le front-end du site. Je veux un rendu beau, éclatant, moderne et premium, avec des animations (voir 2.7), et chaque page bien structurée et bien présentée.
 
 Passe en revue **chaque page** et donne-lui la même qualité premium, sans changer son fonctionnement :
 - pages publiques : `nouvelles.php`, `paroisses.php`, `classement.php`, `tableau-honneur.php`, `membre.php` ;
