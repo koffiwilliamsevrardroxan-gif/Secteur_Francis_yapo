@@ -69,6 +69,59 @@
     document.addEventListener('animationend', function (e) { if (e.animationName === 'clic') e.target.classList.remove('clic'); });
   }
 
+  // ---------- Filtres sur chaque tableau : recherche + liste par colonne aux valeurs peu nombreuses ----------
+  function sansAccent(t) { return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  tous('table.t').forEach(function (table, n) {
+    var corps = table.tBodies[0];
+    if (!corps || !table.tHead || corps.rows.length < 4 || table.hasAttribute('data-sans-filtre')) return;
+    var lignes = [].slice.call(corps.rows);
+    var entetes = [].slice.call(table.tHead.rows[0].cells);
+    var barre = document.createElement('div');
+    barre.className = 'filtre-tableau';
+    var id = 'filtre-t' + n;
+    barre.innerHTML = '<label class="filtre-recherche"><span>Rechercher</span><input type="search" id="' + id + '" autocomplete="off" spellcheck="false" placeholder="Nom, paroisse…"></label>';
+    var listes = [];
+    entetes.forEach(function (th, i) {
+      var titre = th.textContent.trim();
+      if (!titre) return;
+      var cellules = lignes.map(function (r) { return r.cells[i]; });
+      if (cellules.some(function (c) { return !c || c.querySelector('input, select, textarea, button, form'); })) return;
+      var vals = [];
+      cellules.forEach(function (c) { var v = c.textContent.replace(/\s+/g, ' ').trim(); if (v && vals.indexOf(v) < 0) vals.push(v); });
+      if (vals.length < 2 || vals.length > 12 || vals.length > lignes.length * 0.6) return;
+      vals.sort(function (a, b) { return a.localeCompare(b, 'fr', { numeric: true }); });
+      var lab = document.createElement('label');
+      lab.innerHTML = '<span></span><select><option value="">Tous</option></select>';
+      lab.firstChild.textContent = titre;
+      var sel = lab.querySelector('select');
+      vals.forEach(function (v) { var o = document.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o); });
+      barre.appendChild(lab);
+      listes.push({ i: i, sel: sel });
+    });
+    var etat = document.createElement('span');
+    etat.className = 'filtre-compte';
+    etat.setAttribute('role', 'status');
+    barre.appendChild(etat);
+    var champ = barre.querySelector('input');
+    var textes = lignes.map(function (r) { return sansAccent(r.textContent); });
+    function filtrer() {
+      var mots = sansAccent(champ.value).split(' ').filter(Boolean), vus = 0;
+      lignes.forEach(function (r, k) {
+        var ok = mots.every(function (m) { return textes[k].indexOf(m) >= 0; }) &&
+          listes.every(function (l) { return !l.sel.value || (r.cells[l.i] && r.cells[l.i].textContent.replace(/\s+/g, ' ').trim() === l.sel.value); });
+        r.hidden = !ok;
+        if (ok) vus++;
+      });
+      etat.textContent = vus === lignes.length ? lignes.length + ' ligne' + (lignes.length > 1 ? 's' : '') : vus + ' sur ' + lignes.length + ' ligne' + (lignes.length > 1 ? 's' : '');
+      barre.classList.toggle('actif', vus !== lignes.length);
+    }
+    barre.addEventListener('input', filtrer);
+    barre.addEventListener('change', filtrer);
+    var hote = table.closest('.table-wrap') || table;
+    hote.parentNode.insertBefore(barre, hote);
+    filtrer();
+  });
+
   // ---------- Saisie des notes : de 0 à 20 compris, jamais négatives ----------
   var MSG_NOTE = 'Une note va de 0 à 20 (0 et 20 compris), sans nombre négatif. Écrivez ABS pour un absent.';
   function noteValide(raw) {

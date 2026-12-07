@@ -15,7 +15,7 @@ if ($qui['role'] === 'membre') {
     $filtre = ['membre' => $qui['membre']['id']];
 } else {
     if ($qui['role'] === 'formateur') $filtre['paroisse'] = $qui['paroisse']['id'];
-    elseif (get('p')) $filtre['paroisse'] = (int)get('p');
+    elseif (get('p') !== 'tous' && paroisse_contexte() && !get('m')) $filtre['paroisse'] = paroisse_contexte();
     if (get('n') && isset(NIVEAUX[get('n')])) $filtre['niveau'] = get('n');
     if (get('m')) $filtre['membre'] = (int)get('m');
     if (!$admin && empty($filtre['niveau']) && empty($filtre['membre'])) $filtre['paroisse'] = $qui['paroisse']['id'];

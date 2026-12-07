@@ -233,6 +233,7 @@ CREATE TABLE IF NOT EXISTS messages (
   lien VARCHAR(200) NULL,
   cree_le DATETIME NOT NULL,
   lu_le DATETIME NULL,
+  archive VARCHAR(40) NULL,
   KEY k_message (paroisse_id, sens, lu_le),
   CONSTRAINT fk_message_paroisse FOREIGN KEY (paroisse_id) REFERENCES paroisses(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

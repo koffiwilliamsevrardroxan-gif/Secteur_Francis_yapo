@@ -2,12 +2,22 @@
 declare(strict_types=1);
 require __DIR__ . '/_commun.php';
 
-if (qui_imprime()['role'] !== 'admin') refuser('Réservé à l’administrateur.');
+$qui = qui_imprime();
 $annee = get('a');
 if (!val('SELECT 1 FROM semestres WHERE annee = ?', [$annee])) refuser('Année inconnue.');
 $part = in_array(get('part'), ['resultats', 'laureats', 'activites'], true) ? get('part') : 'resultats';
-$bilan = bilan_annee($annee);
 $fp = (int)get('p');
+if ($qui['role'] === 'formateur') {
+    // Une paroisse imprime la liste annuelle de ses propres membres, une fois l’année close
+    if ($part !== 'resultats') refuser('Réservé à l’administrateur.');
+    if (!annee_cloturee($annee)) refuser('La liste des admis et ajournés est disponible quand les deux semestres de ' . $annee . ' sont clôturés.');
+    $fp = (int)$qui['paroisse']['id'];
+} elseif ($qui['role'] !== 'admin') {
+    refuser('Réservé à l’administrateur et aux formateurs.');
+} elseif (get('p') !== 'tous') {
+    $fp = paroisse_contexte();
+}
+$bilan = bilan_annee($annee);
 $fn = isset(NIVEAUX[get('n')]) ? get('n') : '';
 $titres = ['resultats' => 'ADMIS ET AJOURNÉS', 'laureats' => 'LAURÉATS DE L’ANNÉE', 'activites' => 'ACTIVITÉS RÉALISÉES'];
 doc_header(ucfirst(mb_strtolower($titres[$part])) . ' · ' . $annee);
@@ -24,16 +34,17 @@ if ($part === 'resultats'):
   <?php foreach (['admis' => 'Admis', 'ajourne' => 'Ajournés', 'attente' => 'En attente'] as $dec => $lab): $g = array_values(array_filter($l, fn($r) => $r['decision'] === $dec)); if (!$g) continue; ?>
     <h2 class="section"><?= e($lab) ?> (<?= count($g) ?>)</h2>
     <table class="doc">
-      <thead><tr><th>Nom et prénoms</th><th>Paroisse</th><th class="num">S1</th><th class="num">S2</th><th class="num">Annuelle</th><th>Décision</th></tr></thead>
+      <thead><tr><th>Nom</th><th>Prénoms</th><?= $pNom ? '' : '<th>Paroisse</th>' ?><th class="num">S1</th><th class="num">S2</th><th class="num">Annuelle</th><th>Décision</th></tr></thead>
       <tbody>
       <?php foreach ($g as $r): ?>
-        <tr><td><b><?= e($r['nom']) ?></b> <?= e($r['prenoms']) ?></td><td><?= e($r['paroisse_nom']) ?></td><td class="num"><?= fmt_note($r['s1']) ?></td><td class="num"><?= fmt_note($r['s2']) ?></td>
+        <tr><td><b><?= e($r['nom']) ?></b></td><td><?= e($r['prenoms'] ?: '—') ?></td><?= $pNom ? '' : '<td>' . e($r['paroisse_nom']) . '</td>' ?><td class="num"><?= fmt_note($r['s1']) ?></td><td class="num"><?= fmt_note($r['s2']) ?></td>
           <td class="num"><b><?= fmt_note($r['finale']) ?></b><?= $r['rattrapage'] !== null ? '*' : '' ?></td><td class="tag-<?= $dec ?>"><?= e(libelle_decision($dec, $r['niveau'])) ?></td></tr>
       <?php endforeach; ?>
       </tbody>
     </table>
   <?php endforeach; ?>
   <p class="meta">Moyenne de passage : <?= fmt_saisie($bilan['seuil']) ?> sur 20. * après rattrapage.</p>
+  <?php if ($pNom): ?><div class="signatures" style="grid-template-columns:repeat(2,1fr)"><div><strong>Les formateurs de la paroisse</strong><span class="sig-space"></span><span class="sig-line"></span></div><div><strong>L’Aumônier de paroisse</strong><span class="sig-space"></span><span class="sig-line"></span><span><?= e((string)val('SELECT aumonier FROM paroisses WHERE id = ?', [$fp])) ?></span></div></div><?php endif; ?>
   <div class="doc-foot"><span>Fait à Adzopé, le <?= date('d/m/Y') ?></span><span><?= $bilan['archive'] ? 'Résultats archivés le ' . e(date_fr($bilan['archive']['archive_le'])) : 'Résultats provisoires tant que l’année n’est pas archivée' ?></span></div>
 </section>
 <?php endforeach;

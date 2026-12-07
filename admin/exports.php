@@ -24,7 +24,7 @@ $u = fn(string $p) => e(url($p));
       <a class="tile" href="<?= $u('imprimer/diplome.php?s=' . $sid) ?>"><span class="tag">PDF</span><strong>Tous les diplômes d’honneur</strong><span class="muted small">Un par lauréat, suivi de son badge</span></a>
       <a class="tile" href="<?= $u('imprimer/badge.php?s=' . $sid) ?>"><span class="tag">PDF</span><strong>Tous les badges</strong><span class="muted small">8 par page, à découper</span></a>
       <a class="tile" href="<?= $u('imprimer/attestation.php?a=' . urlencode($sem['annee'])) ?>"><span class="tag">PDF</span><strong>Attestations Niveau 3</strong><span class="muted small">Année <?= e($sem['annee']) ?> (après le semestre 2)</span></a>
-      <a class="tile" href="<?= $u('imprimer/bulletin.php?s=' . $sid) ?>"><span class="tag">PDF</span><strong>Tous les bulletins du secteur</strong><span class="muted small">Par paroisse et par niveau</span></a>
+      <a class="tile" href="<?= $u('imprimer/bulletin.php?p=tous&s=' . $sid) ?>"><span class="tag">PDF</span><strong>Tous les bulletins du secteur</strong><span class="muted small">Par paroisse et par niveau</span></a>
     </div>
   </section>
 

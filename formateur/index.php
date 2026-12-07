@@ -103,6 +103,17 @@ page_header('Espace formateurs', ['zone' => 'formateur', 'actif' => 'paroisses']
     </div>
   </section>
 
+  <?php if (annee_cloturee($sem['annee'])): $an = urlencode($sem['annee']); ?>
+  <section class="card stack carte-fin-annee" id="fin-annee">
+    <div><h2>Fin de l’année <?= e($sem['annee']) ?></h2><p class="muted small">Les deux semestres sont clôturés : bulletins annuels (moyennes des deux semestres et décision finale) et liste des admis et ajournés de la paroisse.</p></div>
+    <div class="row" style="gap:8px">
+      <a class="btn" href="<?= e(url('imprimer/annee.php?part=resultats&a=' . $an)) ?>"><?= icone('imprimer', 16) ?> Liste des admis et ajournés</a>
+      <a class="btn btn-ghost" href="<?= e(url('imprimer/bulletin-annuel.php?a=' . $an)) ?>"><?= icone('imprimer', 16) ?> Tous les bulletins annuels</a>
+      <?php foreach (NIVEAUX_COURTS as $c => $t): ?><a class="btn btn-ghost btn-sm" href="<?= e(url('imprimer/bulletin-annuel.php?a=' . $an . '&n=' . $c)) ?>"><?= e($t) ?></a><?php endforeach; ?>
+    </div>
+  </section>
+  <?php endif; ?>
+
   <section class="card stack" id="imprimer-classements">
     <div><h2>Imprimer le classement de chaque niveau</h2><p class="muted small">Fiche A4 à afficher dans la paroisse, disponible dès que les notes du niveau sont envoyées aux membres.</p></div>
     <div class="row" style="gap:8px">

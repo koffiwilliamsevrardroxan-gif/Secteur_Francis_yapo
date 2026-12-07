@@ -174,6 +174,9 @@ page_header('Mon espace', ['actif' => 'membre', 'zone' => 'membre']);
       <div class="stat" style="box-shadow:var(--shadow);border:2px solid var(--blue-500)"><span class="muted small">Moyenne annuelle <?= e($annee) ?></span><strong><?= fmt_note($a['finale']) ?></strong><span class="small"><?= $a['rattrapage'] !== null ? 'note de rattrapage' : '(S1 + S2) ÷ 2' ?></span></div>
       <div class="stat" style="box-shadow:var(--shadow)"><span class="muted small">Décision</span><strong style="font-size:1.3rem;color:<?= $a['finale'] === null ? 'var(--muted)' : ($a['passe'] ? 'var(--ok)' : 'var(--err)') ?>"><?= e(libelle_decision($dec, $niveauAnnee)) ?></strong><span class="small"><?= fmt_saisie(moyenne_passage()) ?> de moyenne requis</span></div>
     </section>
+    <?php if (annee_cloturee($annee)): ?>
+      <a class="tile" style="max-width:340px" href="<?= e(url('imprimer/bulletin-annuel.php?a=' . urlencode($annee))) ?>"><span class="tag">PDF</span><strong>Mon bulletin annuel</strong><span class="muted small">Semestres 1 et 2 · décision finale</span></a>
+    <?php endif; ?>
     <?php if ($a['passe'] && $niveauAnnee === 'N3'): ?>
       <a class="tile" style="max-width:340px" href="<?= e(url('imprimer/attestation.php?a=' . urlencode($annee))) ?>"><span class="tag">PDF</span><strong>Mon attestation de fin de formation</strong><span class="muted small">Niveau 3 réussi</span></a>
     <?php endif; ?>

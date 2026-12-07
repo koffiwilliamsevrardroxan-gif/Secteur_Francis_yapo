@@ -11,6 +11,29 @@ function qui_imprime(): array
     return ['role' => null];
 }
 
+/** Paroisse visée : celle demandée (?p=), sinon celle du formateur connecté sur cet appareil. */
+function paroisse_contexte(): int
+{
+    if ((int)get('p') > 0) return (int)get('p');
+    $f = formateur_paroisse();
+    return $f ? (int)$f['id'] : 0;
+}
+
+/** Page de choix quand aucune paroisse n’est précisée (administrateur). */
+function choisir_paroisse(string $titre): never
+{
+    page_header($titre, ['zone' => 'admin']);
+    echo '<main class="wrap section stack"><h1>' . e($titre) . '</h1><p class="muted">Choisissez la paroisse à imprimer.</p><div class="admin-tiles">';
+    $q = $_GET;
+    foreach (paroisses() as $p) {
+        $q['p'] = $p['id'];
+        echo '<a class="tile" href="?' . e(http_build_query($q)) . '"><strong>' . e($p['nom']) . '</strong><span class="muted small">' . icone('imprimer', 14) . ' Imprimer</span></a>';
+    }
+    echo '</div></main>';
+    page_footer();
+    exit;
+}
+
 function refuser(string $msg): never
 {
     http_response_code(403);
@@ -33,6 +56,18 @@ function nom_complet(string $nom, string $prenoms): string
     return trim(prenoms_propres($prenoms) . ' ' . mb_strtoupper(trim($nom)));
 }
 
+/** Nom et prénoms écrits séparément sous le nom calligraphié, pour éviter toute confusion. */
+function ligne_nom_prenoms(string $nom, string $prenoms): string
+{
+    return '<p class="nom-prenoms"><span>Nom : <b>' . e(mb_strtoupper(trim($nom))) . '</b></span><span>Prénoms : <b>' . e(prenoms_propres($prenoms) ?: '—') . '</b></span></p>';
+}
+
+/** Nom et prénoms sur deux lignes étiquetées, pour le badge. */
+function badge_nom_prenoms(string $nom, string $prenoms): string
+{
+    return '<span class="nm"><small>Nom</small>' . e(mb_strtoupper(trim($nom))) . '</span><span class="nm nm-p"><small>Prénoms</small>' . e(prenoms_propres($prenoms) ?: '—') . '</span>';
+}
+
 /** Une page A4 avec le badge, imprimée juste après le diplôme. */
 function page_badge(string $badge, string $legende): string
 {
@@ -52,6 +87,7 @@ function bloc_diplome_libre(array $d): string
     <span class="sub">Année de formation <?= e($d['annee']) ?></span>
     <span class="intro">La coordination sectorielle décerne ce diplôme à</span>
     <span class="name"><?= e(nom_complet($d['nom'], $d['prenoms'])) ?></span>
+    <?= ligne_nom_prenoms($d['nom'], $d['prenoms']) ?>
     <span class="rule"></span>
     <p class="body"><?= e($d['motif']) ?>, en reconnaissance de son engagement au service de l’autel.</p>
     <p class="detail"><?= $d['paroisse_nom'] !== '' ? 'Paroisse ' . e($d['paroisse_nom']) : '' ?></p>
@@ -73,7 +109,7 @@ function bloc_badge_libre(array $d): string
     return '<div class="badge"><div class="l">' . medaille(1, 72) . '<span>DIPLÔMÉ</span></div><div class="r">'
         . '<div class="org"><img src="' . e(asset('assets/img/logo.jpg')) . '" alt=""><span>Diocèse d’Agboville<br><b>Secteur Père Francis Yapo Yapo d’Adzopé</b></span></div>'
         . '<span class="pa" style="font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#8A6A1F;margin-top:1mm">Diplôme d’honneur · ' . e($d['annee']) . '</span>'
-        . '<span class="nm">' . e(nom_complet($d['nom'], $d['prenoms'])) . '</span><span class="ti">' . e($d['motif']) . '</span>'
+        . badge_nom_prenoms($d['nom'], $d['prenoms']) . '<span class="ti">' . e($d['motif']) . '</span>'
         . '<span class="pa">' . e($d['paroisse_nom']) . ' · ' . e(date_fr($d['date_diplome'])) . '</span></div></div>';
 }
 
@@ -90,6 +126,7 @@ function bloc_diplome(array $m, array $sem, int $rang): string
     <span class="sub">Lauréat du secteur</span>
     <span class="intro">La coordination sectorielle décerne ce diplôme à</span>
     <span class="name"><?= e(nom_complet($m['nom'], $m['prenoms'])) ?></span>
+    <?= ligne_nom_prenoms($m['nom'], $m['prenoms']) ?>
     <span class="rule"></span>
     <p class="body"><?= e($titre) ?> du secteur pour le <?= e(mb_strtolower(semestre_label($sem))) ?>, en reconnaissance de son travail, de sa régularité et de son engagement au service de l’autel.</p>
     <p class="detail">Paroisse <?= e($m['paroisse_nom']) ?> · Moyenne <?= fmt_note($m['moyenne']) ?> sur 20</p>
@@ -112,7 +149,7 @@ function bloc_badge(array $m, array $sem, int $rang): string
     return '<div class="badge"><div class="l">' . medaille($rang, 72) . '<span>LAURÉAT</span></div><div class="r">'
         . '<div class="org"><img src="' . e(asset('assets/img/logo.jpg')) . '" alt=""><span>Diocèse d’Agboville<br><b>Secteur Père Francis Yapo Yapo d’Adzopé</b></span></div>'
         . '<span class="pa" style="font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#8A6A1F;margin-top:1mm">Tableau d’honneur · ' . e(semestre_label($sem)) . '</span>'
-        . '<span class="nm">' . e(nom_complet($m['nom'], $m['prenoms'])) . '</span><span class="ti">' . e($titre) . ' du secteur</span>'
+        . badge_nom_prenoms($m['nom'], $m['prenoms']) . '<span class="ti">' . e($titre) . ' du secteur</span>'
         . '<span class="pa">' . e($m['paroisse_nom']) . ' · Moyenne ' . fmt_note($m['moyenne']) . ' / 20 · ' . e(date_fr($sem['cloture_le'] ?? $sem['date_fin'])) . '</span>'
         . '<span class="id">' . e($m['identifiant']) . '</span></div></div>';
 }

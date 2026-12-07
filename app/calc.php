@@ -353,3 +353,22 @@ function archiver_annee(string $annee): array
     journal('Administrateur', 'année archivée', "$annee : {$nb['admis']} montent de niveau, {$nb['termine']} terminent, {$nb['ajourne']} ajournés");
     return $nb;
 }
+
+/** Les deux semestres de l’année sont clôturés : bulletins annuels et listes de fin d’année disponibles. */
+function annee_cloturee(string $annee): bool
+{
+    $s = all('SELECT statut FROM semestres WHERE annee = ? ORDER BY numero', [$annee]);
+    return count($s) >= 2 && $s[0]['statut'] === 'cloture' && $s[1]['statut'] === 'cloture';
+}
+
+/** Rang annuel de chacun dans sa paroisse et son niveau (moyenne finale). Renvoie [id => [rang, total, exaequo]]. */
+function rangs_annuels(array $resultats): array
+{
+    $groupes = [];
+    foreach ($resultats as $r) $groupes[$r['paroisse_id'] . '|' . $r['niveau']][] = $r + ['moyenne' => $r['finale'], 'classe' => $r['finale'] !== null];
+    $out = [];
+    foreach ($groupes as $g) {
+        foreach (classer($g) as $x) $out[(int)$x['id']] = [$x['rang'], count($g), $x['exaequo']];
+    }
+    return $out;
+}

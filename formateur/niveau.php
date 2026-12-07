@@ -103,16 +103,32 @@ if (is_post()) {
         redirect($ici);
     }
     if ($action === 'ajouter') {
-        $n = 0;
+        $n = 0; $refus = [];
         foreach (preg_split('/\R/', post('liste')) as $ligne) {
             $parts = preg_split('/\s+/', trim($ligne));
             if (!$parts || $parts[0] === '') continue;
+            // Nom et prénoms obligatoires : une ligne sans prénom est refusée
+            if (count($parts) < 2) { $refus[] = trim($ligne); continue; }
             $nom = majuscules(array_shift($parts));
             $prenoms = prenoms_propres(implode(' ', $parts));
             q('INSERT INTO membres (paroisse_id, niveau, nom, prenoms, identifiant, cree_le) VALUES (?, ?, ?, ?, ?, ?)', [$pid, $niveau, mb_substr($nom, 0, 80), mb_substr($prenoms, 0, 120), generer_identifiant($p['code'], $nom, $prenoms), now()]);
             $n++;
         }
         flash("$n membre(s) ajouté(s). Leurs identifiants ont été créés.");
+        if ($refus) flash('Refusé(s), prénoms manquants : ' . implode(', ', array_slice($refus, 0, 8)) . '. Écrivez le NOM puis les prénoms sur la même ligne.', 'err');
+        redirect($ici);
+    }
+    if ($action === 'prenoms') {
+        $n = 0;
+        foreach (($_POST['pr'] ?? []) as $key => $v) {
+            $mid = (int)substr((string)$key, 1);
+            $v = prenoms_propres((string)$v);
+            if (!isset($byId[$mid]) || $v === '') continue;
+            q('UPDATE membres SET prenoms = ? WHERE id = ? AND paroisse_id = ?', [mb_substr($v, 0, 120), $mid, $pid]);
+            $n++;
+        }
+        journal($qui, 'prénoms complétés', "$n membre(s)");
+        flash("Prénoms enregistrés pour $n membre(s).");
         redirect($ici);
     }
     if ($action === 'supprimer') {
@@ -286,12 +302,23 @@ page_header(NIVEAUX[$niveau], ['zone' => 'formateur', 'actif' => 'paroisses']);
   </section>
   <?php endif; endif; ?>
 
+  <?php $sansPrenoms = array_values(array_filter($ms, fn($m) => trim($m['prenoms']) === '')); if ($sansPrenoms): ?>
+  <form method="post" class="card stack" id="prenoms">
+    <?= csrf_field() ?><input type="hidden" name="n" value="<?= e($niveau) ?>"><input type="hidden" name="action" value="prenoms">
+    <div class="notice warn" style="margin:0"><div><strong><?= count($sansPrenoms) ?> membre(s) sans prénoms.</strong> Les prénoms sont obligatoires : ils sont imprimés sur les bulletins, diplômes et badges. Complétez-les ici, ou réimportez la liste de la paroisse.</div></div>
+    <div class="table-wrap"><table class="t"><thead><tr><th>Nom</th><th>Identifiant</th><th>Prénoms</th></tr></thead><tbody>
+      <?php foreach ($sansPrenoms as $m): ?><tr><td class="strong"><?= e($m['nom']) ?></td><td class="code small"><?= e($m['identifiant']) ?></td><td><input name="pr[m<?= (int)$m['id'] ?>]" maxlength="120" autocomplete="off" aria-label="Prénoms de <?= e($m['nom']) ?>"></td></tr><?php endforeach; ?>
+    </tbody></table></div>
+    <div><button class="btn">Enregistrer les prénoms</button></div>
+  </form>
+  <?php endif; ?>
+
   <?php if ($ouvert): ?>
   <section class="grid g2">
     <form method="post" class="card stack">
       <?= csrf_field() ?><input type="hidden" name="n" value="<?= e($niveau) ?>"><input type="hidden" name="s" value="<?= $sid ?>"><input type="hidden" name="action" value="ajouter">
       <div class="row between"><h2>Ajouter des membres</h2><a class="small" href="<?= e(url('formateur/import.php')) ?>">ou importer un fichier Excel →</a></div>
-      <div class="field"><label for="liste">Un membre par ligne : « NOM Prénoms »</label><textarea id="liste" name="liste" rows="4" placeholder="KOUAKOU Serge&#10;ASSI Marie-Claire" required></textarea></div>
+      <div class="field"><label for="liste">Un membre par ligne : « NOM Prénoms » (nom et prénoms obligatoires)</label><textarea id="liste" name="liste" rows="4" placeholder="KOUAKOU Serge&#10;ASSI Marie-Claire" required></textarea></div>
       <div><button class="btn">Ajouter au niveau</button></div>
     </form>
     <?php if ($ms): ?>

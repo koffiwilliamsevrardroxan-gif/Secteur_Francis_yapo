@@ -83,6 +83,17 @@ page_header('Fin d’année', ['zone' => 'admin']);
     </div>
   </div>
 
+  <section class="card stack" id="impressions-paroisses">
+    <div><h2>Impressions par paroisse</h2><p class="muted small"><?= annee_cloturee($annee) ? 'Bulletin annuel de chaque membre (deux moyennes et décision finale) et liste des admis et ajournés.' : 'Disponibles quand les deux semestres de ' . e($annee) . ' sont clôturés.' ?></p></div>
+    <?php if (annee_cloturee($annee)): ?>
+    <div class="table-wrap"><table class="t"><thead><tr><th>Paroisse</th><th>Admis et ajournés</th><th>Bulletins annuels</th></tr></thead><tbody>
+      <?php foreach (paroisses() as $p): ?><tr><td class="strong"><?= e($p['nom']) ?></td>
+        <td><a class="btn btn-ghost btn-sm" href="<?= $u($imp . '&part=resultats&p=' . $p['id']) ?>"><?= icone('imprimer', 14) ?> Liste</a></td>
+        <td><a class="btn btn-ghost btn-sm" href="<?= $u('imprimer/bulletin-annuel.php?a=' . urlencode($annee) . '&p=' . $p['id']) ?>"><?= icone('imprimer', 14) ?> Bulletins annuels</a></td></tr><?php endforeach; ?>
+    </tbody></table></div>
+    <?php endif; ?>
+  </section>
+
   <nav class="tabs" aria-label="Rubriques de fin d’année">
     <?php foreach (['resultats' => 'Admis et ajournés', 'laureats' => 'Lauréats de l’année', 'activites' => 'Activités réalisées'] as $k => $t): ?>
       <a class="tab" href="?a=<?= e(urlencode($annee)) ?>&v=<?= $k ?>"<?= $vue === $k ? ' aria-current="page"' : '' ?>><?= e($t) ?><?= $k === 'activites' && $activites ? ' <b class="tab-compte">' . count($activites) . '</b>' : '' ?></a>
@@ -95,7 +106,7 @@ page_header('Fin d’année', ['zone' => 'admin']);
       <label>Paroisse<select name="p"><option value="">Toutes</option><?php foreach (paroisses() as $p): ?><option value="<?= (int)$p['id'] ?>"<?= (int)$p['id'] === $fp ? ' selected' : '' ?>><?= e($p['nom']) ?></option><?php endforeach; ?></select></label>
       <label>Niveau<select name="n"><option value="">Tous</option><?php foreach (NIVEAUX as $c => $t): ?><option value="<?= $c ?>"<?= $c === $fn ? ' selected' : '' ?>><?= e($t) ?></option><?php endforeach; ?></select></label>
       <button class="btn btn-sm">Filtrer</button>
-      <a class="btn btn-ghost btn-sm" style="margin-left:auto" href="<?= $u($imp . '&part=resultats&p=' . $fp . '&n=' . $fn) ?>"><?= icone('imprimer', 14) ?> Imprimer / PDF</a>
+      <a class="btn btn-ghost btn-sm" style="margin-left:auto" href="<?= $u($imp . '&part=resultats&p=' . ($fp ?: 'tous') . '&n=' . $fn) ?>"><?= icone('imprimer', 14) ?> Imprimer / PDF</a>
     </form>
     <?php foreach (NIVEAUX as $code => $nom): $l = array_values(array_filter($res, fn($r) => $r['niveau'] === $code)); if (!$l) continue; ?>
       <section class="card">

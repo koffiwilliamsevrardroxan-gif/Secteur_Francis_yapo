@@ -18,7 +18,11 @@ if (is_post()) {
     redirect('formateur/messages.php');
 }
 
-$fil = all('SELECT * FROM messages WHERE paroisse_id = ? ORDER BY cree_le DESC, id DESC LIMIT 200', [$pid]);
+$etiquettes = array_column(all('SELECT DISTINCT archive FROM messages WHERE paroisse_id = ? AND archive IS NOT NULL ORDER BY archive DESC', [$pid]), 'archive');
+$arch = in_array(get('arch'), $etiquettes, true) ? get('arch') : '';
+$fil = $arch !== ''
+    ? all('SELECT * FROM messages WHERE paroisse_id = ? AND archive = ? ORDER BY cree_le DESC, id DESC', [$pid, $arch])
+    : all('SELECT * FROM messages WHERE paroisse_id = ? AND archive IS NULL ORDER BY cree_le DESC, id DESC LIMIT 200', [$pid]);
 $nonLus = array_column(array_filter($fil, fn($m) => $m['sens'] === 'vers_paroisse' && !$m['lu_le']), 'id');
 if ($nonLus) {
     q('UPDATE messages SET lu_le = ? WHERE id IN (' . implode(',', array_map('intval', $nonLus)) . ')', [now()]);
@@ -38,7 +42,10 @@ page_header('Messages', ['zone' => 'formateur', 'actif' => 'paroisses']);
     </form>
 
     <section class="stack messagerie-fil" aria-label="Messages reçus et envoyés">
-      <h2>Boîte de réception <?= $nonLus ? '<span class="pill pill-orange">' . count($nonLus) . ' nouveau(x)</span>' : '' ?></h2>
+      <div class="row between" style="align-items:flex-end">
+        <h2><?= $arch !== '' ? 'Archives · ' . e($arch) : 'Boîte de réception' ?> <?= $nonLus ? '<span class="pill pill-orange">' . count($nonLus) . ' nouveau(x)</span>' : '' ?></h2>
+        <?php if ($etiquettes): ?><form method="get" class="filters" style="padding:0"><label>Voir<select name="arch" onchange="this.form.submit()"><option value="">Messages en cours</option><?php foreach ($etiquettes as $et): ?><option<?= $et === $arch ? ' selected' : '' ?>><?= e($et) ?></option><?php endforeach; ?></select></label><noscript><button class="btn btn-sm">Voir</button></noscript></form><?php endif; ?>
+      </div>
       <?php if (!$fil): ?>
         <div class="empty"><?= icone('mail', 36) ?><p>Aucun message pour l’instant. Les décisions sur vos comptes rendus et vos cahiers apparaîtront ici.</p></div>
       <?php endif; ?>

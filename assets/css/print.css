@@ -114,3 +114,10 @@ table.doc tfoot td { border-top: 2px solid var(--ink); font-weight: 700; backgro
 .tag-ajourne { color: #A1261B; font-weight: 800; }
 .doc h2.section { font-size: 14px; margin: 14px 0 6px; color: var(--navy, #0B2A4A); border-bottom: 2px solid var(--line); padding-bottom: 3px; }
 .badges.badge-seul { grid-template-columns: minmax(0, 92mm); justify-content: center; margin-top: 10mm; }
+.ident.ident-3 { grid-template-columns: repeat(3, 1fr); }
+
+/* Nom et prénoms étiquetés : pas de confusion entre les deux */
+.cert .nom-prenoms { display: flex; gap: 10mm; justify-content: center; margin: 1mm 0 0; font-size: 12.5px; color: var(--muted); letter-spacing: .02em; }
+.cert .nom-prenoms b { color: var(--ink); font-size: 14px; }
+.badge .nm small { display: block; font-family: "Plus Jakarta Sans", sans-serif; font-size: 7px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.badge .nm-p { margin-top: .8mm; font-size: 16px; }

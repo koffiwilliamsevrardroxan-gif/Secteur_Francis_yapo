@@ -8,9 +8,9 @@ $sem = semestre_demande();
 $sid = (int)$sem['id'];
 $niveau = get('n');
 if ($niveau !== 'tous' && !isset(NIVEAUX[$niveau])) refuser('Niveau inconnu.');
-$pid = $qui['role'] === 'formateur' ? (int)$qui['paroisse']['id'] : (int)get('p');
-$p = one('SELECT * FROM paroisses WHERE id = ?', [$pid]);
-if (!$p) refuser('Paroisse inconnue.');
+$pid = $qui['role'] === 'formateur' ? (int)$qui['paroisse']['id'] : paroisse_contexte();
+$p = $pid ? one('SELECT * FROM paroisses WHERE id = ?', [$pid]) : null;
+if (!$p) choisir_paroisse('Fiche de classement');
 // « tous » : une fiche par niveau dont les notes sont envoyées
 $niveaux = $niveau === 'tous' ? array_keys(NIVEAUX) : [$niveau];
 if ($qui['role'] === 'formateur') {
