@@ -8,12 +8,12 @@ declare(strict_types=1);
 
 /** Sections de l’accueil qui peuvent être masquées et renommées (dans l’ordre d’affichage). */
 const SECTIONS_ACCUEIL = [
+    'qui' => 'Qui sommes-nous',
+    'chiffres' => 'Chiffres clés',
     'paroisses' => 'Nos paroisses',
     'activites' => 'Nos activités',
     'bureau' => 'Bureau sectoriel',
     'aubes' => 'Prises d’aubes',
-    'qui' => 'Qui sommes-nous',
-    'chiffres' => 'Chiffres clés',
     'nouvelles' => 'Dernières nouvelles',
 ];
 

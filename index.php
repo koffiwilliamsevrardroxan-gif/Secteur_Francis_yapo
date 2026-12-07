@@ -99,7 +99,8 @@ $mots = preg_split('/\s+/', trim(texte('bandeau_titre')));
 <?php foreach (array_keys(SECTIONS_ACCUEIL) as $section): if (!section_visible($section)) continue; switch ($section):
 
   case 'paroisses': if (!$paroisses) break; ?>
-  <section class="section-accueil section-paroisses" aria-labelledby="t-paroisses">
+  <section class="section-accueil section-paroisses section-lumiere" aria-labelledby="t-paroisses">
+    <div class="section-rayons" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="wrap section-tete">
       <?= titre_anime(titre_section('paroisses'), 'h2', 't-paroisses') ?>
       <?php if (texte('paroisses_intro') !== ''): ?><p data-reveal><?= e(texte('paroisses_intro')) ?></p><?php endif; ?>
@@ -118,7 +119,8 @@ $mots = preg_split('/\s+/', trim(texte('bandeau_titre')));
   <?php break;
 
   case 'activites': $activites = photos_section('activites'); if (!$activites) break; ?>
-  <section class="section-accueil section-activites" aria-labelledby="t-activites">
+  <section class="section-accueil section-activites section-lumiere" aria-labelledby="t-activites">
+    <div class="section-rayons" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="wrap">
       <div class="section-tete">
         <?= titre_anime(titre_section('activites'), 'h2', 't-activites') ?>
@@ -126,7 +128,7 @@ $mots = preg_split('/\s+/', trim(texte('bandeau_titre')));
       </div>
       <div class="activites thumbs">
         <?php foreach ($activites as $i => $ph): ?>
-          <figure class="activite-carte" data-reveal style="--i:<?= $i % 4 ?>">
+          <figure class="activite-carte" data-reveal style="--i:<?= $i % 4 ?>;--k:<?= $i ?>">
             <div class="activite-photo"><?= bouton_photo($ph, false, (string)$ph['legende']) ?></div>
             <?php if ((string)$ph['legende'] !== ''): ?><figcaption><?= e($ph['legende']) ?></figcaption><?php endif; ?>
           </figure>
@@ -138,7 +140,8 @@ $mots = preg_split('/\s+/', trim(texte('bandeau_titre')));
 
   case 'bureau': $bureau = photos_section('bureau'); if (!$bureau) break; ?>
   <?= vague('vague-vers-nuit') ?>
-  <section class="section-accueil section-nuit section-bureau" aria-labelledby="t-bureau">
+  <section class="section-accueil section-nuit section-bureau section-lumiere" aria-labelledby="t-bureau">
+    <div class="section-rayons" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="wrap section-tete">
       <?= titre_anime(titre_section('bureau'), 'h2', 't-bureau') ?>
       <?php if (texte('bureau_intro') !== ''): ?><p data-reveal><?= nl2br(e(texte('bureau_intro'))) ?></p><?php endif; ?>
@@ -158,7 +161,8 @@ $mots = preg_split('/\s+/', trim(texte('bandeau_titre')));
   <?php break;
 
   case 'aubes': $aubes = photos_section('aubes'); if (!$aubes) break; ?>
-  <section class="section-accueil section-aubes" aria-labelledby="t-aubes">
+  <section class="section-accueil section-aubes section-lumiere" aria-labelledby="t-aubes">
+    <div class="section-rayons" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="wrap section-tete">
       <?= titre_anime(titre_section('aubes'), 'h2', 't-aubes') ?>
       <?php if (texte('aubes_intro') !== ''): ?><p data-reveal><?= e(texte('aubes_intro')) ?></p><?php endif; ?>
@@ -175,7 +179,8 @@ $mots = preg_split('/\s+/', trim(texte('bandeau_titre')));
   <?php break;
 
   case 'qui': ?>
-  <section class="section-accueil" aria-labelledby="t-qui">
+  <section class="section-accueil section-qui section-lumiere" aria-labelledby="t-qui">
+    <div class="section-rayons" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="wrap qui">
       <div class="qui-texte">
         <?= titre_anime(titre_section('qui'), 'h2', 't-qui') ?>

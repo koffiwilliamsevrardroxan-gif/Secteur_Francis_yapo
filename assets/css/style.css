@@ -753,7 +753,7 @@ button.step[disabled] { cursor: not-allowed; }
 .bureau.thumbs, .activites.thumbs, .bande.thumbs { flex-wrap: nowrap; }
 .bureau.thumbs { display: grid; }
 .activites.thumbs { display: grid; }
-@media (max-width: 640px) { .activites.thumbs { display: flex; } }
+@media (max-width: 560px) { .activites.thumbs { display: flex; } }
 .bande.thumbs { display: block; }
 .thumb { width: 72px; height: 72px; padding: 0; border: 2px solid var(--line); border-radius: 10px; overflow: hidden; cursor: zoom-in; background: var(--sky-100); }
 .thumb:hover { border-color: var(--blue-500); }
@@ -913,3 +913,72 @@ html:not(.js) .entete-transparente .classement-hero { margin-top: 0; padding-top
 .rang-1 .podium-medaille .medal { width: 64px; height: 75px; }
 .palmares-rang .medal { width: 38px; height: 44px; }
 .podium-moyenne b, .palmares-moyenne, .podium-socle, .medal text, .chiffre strong { font-variant-numeric: lining-nums tabular-nums; }
+
+/* ---------- Accueil : titres centrés, reflets lumineux ---------- */
+.section-accueil .section-tete, .section-accueil .section-tete-ligne { margin-left: auto; margin-right: auto; align-items: center; text-align: center; flex-direction: column; justify-content: center; }
+.section-accueil .section-tete p { margin-left: auto; margin-right: auto; }
+.section-accueil .titre-section::after { left: calc(50% - 36px); transform-origin: center; }
+
+/* Qui sommes-nous : texte centré, les trois repères côte à côte */
+.section-qui .qui { grid-template-columns: 1fr; gap: 40px; justify-items: center; text-align: center; }
+.section-qui .qui-texte { align-items: center; max-width: 780px; }
+.section-qui .qui-texte p { margin-left: auto; margin-right: auto; }
+.section-qui .piliers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; width: 100%; }
+.section-qui .pilier { position: relative; overflow: hidden; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 30px 24px 28px; border-radius: 22px; }
+.section-qui .pilier::before { content: ""; position: absolute; top: 0; left: 24%; right: 24%; height: 3px; border-radius: 0 0 3px 3px; background: linear-gradient(90deg, var(--gold), var(--orange)); }
+.section-qui .pilier:hover { transform: translateY(-6px); }
+.section-qui .pilier-ico { width: 58px; height: 58px; border-radius: 18px; }
+@media (max-width: 760px) { .section-qui .piliers { grid-template-columns: 1fr; } }
+/* Les chiffres juste après le texte */
+.section-qui + .chiffres-zone { margin-top: -20px; margin-bottom: 20px; }
+.chiffre { align-items: center; text-align: center; }
+
+/* Rayons de lumière derrière les sections (même motif que le bandeau) */
+.section-lumiere { position: relative; isolation: isolate; overflow: clip; }
+.section-rayons { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.section-rayons i { position: absolute; top: -10%; left: 50%; width: 26vw; max-width: 420px; height: 90%; transform-origin: top center; background: linear-gradient(180deg, rgba(227, 174, 52, .16), rgba(61, 178, 245, .06) 55%, transparent 85%); filter: blur(8px); opacity: .7; }
+.section-rayons i:nth-child(1) { transform: translateX(-50%) rotate(-26deg); }
+.section-rayons i:nth-child(2) { transform: translateX(-50%); width: 14vw; opacity: .5; }
+.section-rayons i:nth-child(3) { transform: translateX(-50%) rotate(26deg); }
+.section-nuit .section-rayons i { background: linear-gradient(180deg, rgba(246, 226, 174, .22), rgba(61, 178, 245, .08) 55%, transparent 85%); }
+@media (prefers-reduced-motion: no-preference) {
+  .section-rayons i { animation: rayon 10s ease-in-out infinite alternate; }
+  .section-rayons i:nth-child(2) { animation-duration: 7s; animation-delay: -2s; }
+  .section-rayons i:nth-child(3) { animation-duration: 12s; animation-delay: -5s; }
+}
+
+/* Reflet lumineux qui traverse chaque photo, l’une après l’autre */
+.paroisse-carte-photo::before, .activite-photo::before, .membre-photo::before, .aube-photo::before, .section-qui .pilier::after {
+  content: ""; position: absolute; top: -10%; bottom: -10%; left: 0; width: 40%; z-index: 2; pointer-events: none;
+  background: linear-gradient(105deg, transparent 10%, rgba(255, 255, 255, .55) 50%, transparent 90%); transform: translateX(-150%) skewX(-18deg); }
+.section-qui .pilier::after { background: linear-gradient(105deg, transparent 10%, rgba(227, 174, 52, .18) 50%, transparent 90%); }
+@media (prefers-reduced-motion: no-preference) {
+  .paroisse-carte-photo::before, .membre-photo::before, .aube-photo::before { animation: reflet-passe 7s ease-in-out infinite; }
+  .bande-piste > :nth-child(3n+2) .paroisse-carte-photo::before, .bande-piste > :nth-child(3n+2) .membre-photo::before, .bande-piste > :nth-child(3n+2) .aube-photo::before { animation-delay: 2.3s; }
+  .bande-piste > :nth-child(3n) .paroisse-carte-photo::before, .bande-piste > :nth-child(3n) .membre-photo::before, .bande-piste > :nth-child(3n) .aube-photo::before { animation-delay: 4.6s; }
+  .activite-photo::before { animation: reflet-passe 8s ease-in-out infinite; animation-delay: calc(var(--k, 0) * .9s); }
+  .section-qui .pilier::after { animation: reflet-passe 9s ease-in-out infinite; }
+  .section-qui .pilier:nth-child(2)::after { animation-delay: 3s; }
+  .section-qui .pilier:nth-child(3)::after { animation-delay: 6s; }
+}
+@keyframes reflet-passe { 0%, 72% { transform: translateX(-150%) skewX(-18deg); } 100% { transform: translateX(320%) skewX(-18deg); } }
+
+/* Nos activités : 2 par ligne, 4 sur grand écran, bien espacées */
+@media (min-width: 561px) {
+  .activites { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 34px; max-width: 980px; margin-left: auto; margin-right: auto; }
+  .activite-photo { aspect-ratio: 16 / 10; }
+}
+@media (min-width: 1180px) {
+  .activites { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 30px; max-width: none; }
+  .activite-photo { aspect-ratio: 4 / 3; }
+}
+.activite-carte { border-radius: 24px; }
+.activite-carte figcaption { text-align: center; padding: 18px 20px 20px; font-size: .98rem; border-top-width: 0; border-image: none; position: relative; }
+.activite-carte figcaption::before { content: ""; display: block; width: 36px; height: 3px; margin: 0 auto 12px; border-radius: 3px; background: linear-gradient(90deg, var(--gold), var(--orange)); transition: transform .4s var(--ease); }
+.activite-carte:hover figcaption::before { transform: scaleX(1.8); }
+.section-activites { background: linear-gradient(180deg, #fff, var(--bg)); }
+
+/* Cartes des bandes : texte centré */
+.paroisse-carte-texte, .membre-carte figcaption, .aube-carte figcaption { align-items: center; text-align: center; }
+.paroisse-carte-texte::before { left: calc(50% - 21px); transform-origin: center; }
+.bande-zone + .section-lien, .section-paroisses > .section-lien { text-align: center; }
