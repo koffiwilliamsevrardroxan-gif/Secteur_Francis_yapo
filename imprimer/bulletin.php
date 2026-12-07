@@ -28,7 +28,7 @@ $cacheRangs = [];
 doc_header(count($liste) > 1 ? 'Bulletins · ' . semestre_label($sem) : 'Bulletin · ' . $liste[0]['nom'] . ' ' . $liste[0]['prenoms']);
 foreach ($liste as $m):
     $r = rangs_membre($m, $sid);
-    $aum = (string)val('SELECT aumonier FROM paroisses WHERE id = ?', [$m['paroisse_id']]);
+    $par = one('SELECT * FROM paroisses WHERE id = ?', [$m['paroisse_id']]) ?? [];
     $pts = 0; $coef = 0;
 ?>
 <section class="page">
@@ -55,7 +55,7 @@ foreach ($liste as $m):
       <?php if (!$c['abs'] && $c['val'] !== null) { $pts += $c['val'] * $k; $coef += $k; } ?>
     <?php endfor; endforeach; ?>
     </tbody>
-    <tfoot><tr><td>Total</td><td class="c"><?= $coef ?></td><td></td><td class="num"><?= fmt_saisie($pts) ?></td><td>Moyenne = points ÷ coefficients</td></tr></tfoot>
+    <tfoot><tr><td>Total</td><td class="c"><?= $coef ?></td><td></td><td class="num"><?= fmt_saisie($pts) ?></td><td></td></tr></tfoot>
   </table>
   <div class="results">
     <div class="main"><span>Moyenne</span><strong><?= fmt_note($m['moyenne']) ?><small style="font-size:12px;color:#4F5E73"> / 20</small></strong></div>
@@ -67,17 +67,25 @@ foreach ($liste as $m):
     <span>Moyenne du niveau (paroisse) : <b><?= fmt_note($r['moy_niveau']) ?></b></span>
     <span>Plus forte : <b><?= fmt_note($r['max']) ?></b></span>
     <span>Plus faible : <b><?= fmt_note($r['min']) ?></b></span>
-    <span>Passage au niveau supérieur : <b>11 de moyenne annuelle</b></span>
+    <span>Passage au niveau supérieur : <b><?= fmt_saisie(moyenne_passage()) ?> de moyenne annuelle</b></span>
   </div>
-  <?php if ((int)$sem['numero'] === 2): $a = annuel_membre($m, $sem['annee']); if ($a['finale'] !== null): ?>
-    <div class="meta" style="border:1px solid #C8D6E6;border-radius:8px;padding:8px 12px">
-      <span>Semestre 1 : <b><?= fmt_note($a['s1']) ?></b></span><span>Semestre 2 : <b><?= fmt_note($a['s2']) ?></b></span>
-      <span>Moyenne annuelle : <b><?= fmt_note($a['finale']) ?></b><?= $a['rattrapage'] !== null ? ' (rattrapage)' : '' ?></span>
-      <span>Décision : <b><?= $a['passe'] ? ($m['niveau'] === 'N3' ? 'Formation terminée — attestation' : 'Passe au niveau supérieur') : 'Rattrapage' ?></b></span>
+  <?php if ((int)$sem['numero'] === 2): $a = annuel_membre($m, $sem['annee']);
+      $dec = $a['finale'] === null ? 'attente' : ($a['passe'] ? 'admis' : 'ajourne'); ?>
+    <div class="bilan-annee">
+      <h2>Bilan de l’année <?= e($sem['annee']) ?></h2>
+      <table class="doc">
+        <thead><tr><th>Moyenne du semestre 1</th><th>Moyenne du semestre 2</th><th>Moyenne annuelle</th><th>Décision finale</th></tr></thead>
+        <tbody><tr>
+          <td class="num"><b><?= fmt_note($a['s1']) ?></b> / 20</td>
+          <td class="num"><b><?= fmt_note($a['s2']) ?></b> / 20</td>
+          <td class="num"><b><?= fmt_note($a['finale']) ?></b> / 20<?= $a['rattrapage'] !== null ? '<br><small>après rattrapage</small>' : '' ?></td>
+          <td class="decision decision-<?= $dec ?>"><b><?= e(libelle_decision($dec, $m['niveau'])) ?></b></td>
+        </tr></tbody>
+      </table>
     </div>
-  <?php endif; endif; ?>
+  <?php endif; ?>
   <div class="appre"><span>Appréciation</span></div>
-  <?= signatures_secteur($aum) ?>
+  <?= signatures_paroisse($par) ?>
   <div class="doc-foot"><span>Fait à Adzopé, le <?= e(date_fr($sem['cloture_le'] ?? date('Y-m-d'))) ?></span><span>Notes sur 20 · Interrogations coef. 1, devoirs coef. 2</span></div>
 </section>
 <?php endforeach;

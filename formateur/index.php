@@ -17,8 +17,16 @@ if (is_post() && post('action') === 'mdp') {
     }
     redirect('formateur/index.php');
 }
+if (is_post() && post('action') === 'signataires') {
+    require_post();
+    q('UPDATE paroisses SET aumonier = ?, responsable = ? WHERE id = ?', [mb_substr(post('aumonier'), 0, 120) ?: null, mb_substr(post('responsable'), 0, 120) ?: null, $p['id']]);
+    journal('Formateurs ' . $p['code'], 'aumônier et responsable renseignés', post('aumonier') . ' · ' . post('responsable'));
+    flash('Noms enregistrés : ils seront imprimés sous les signatures des bulletins.');
+    redirect('formateur/index.php#signataires');
+}
 
-$sem = semestre((int)get('s')) ?? semestre_courant();
+// Les formateurs ne travaillent que sur le semestre en cours
+$sem = semestre_courant();
 $bloque = paroisse_bloquee((int)$p['id']);
 page_header('Espace formateurs', ['zone' => 'formateur', 'actif' => 'paroisses']);
 ?>
@@ -28,8 +36,8 @@ page_header('Espace formateurs', ['zone' => 'formateur', 'actif' => 'paroisses']
     <div class="bandeau-paroisse-texte">
       <span class="pill pill-info" style="align-self:flex-start"><?= icone('cadenas', 13) ?> Espace privé des formateurs · <?= e($p['code']) ?></span>
       <h1><?= e($p['nom']) ?></h1>
-      <span class="muted"><?= $p['aumonier'] ? 'Aumônier : ' . e($p['aumonier']) : 'Aumônier non renseigné' ?></span>
-      <?= $sem ? select_semestre($sem) : '<p class="muted">Aucun semestre défini par l’administrateur.</p>' ?>
+      <span class="muted"><?= $p['aumonier'] ? 'Aumônier : ' . e($p['aumonier']) : 'Aumônier non renseigné' ?><?= $p['responsable'] ? ' · Responsable : ' . e($p['responsable']) : '' ?></span>
+      <?= $sem ? '<span class="semestre-fixe">' . icone('calendrier', 16) . ' ' . e(semestre_label($sem)) . ($sem['statut'] === 'en_cours' ? ' · en cours' : ($sem['statut'] === 'cloture' ? ' · clôturé' : ' · à venir')) . '</span>' : '<p class="muted">Aucun semestre défini par l’administrateur.</p>' ?>
     </div>
   </section>
 
@@ -59,7 +67,9 @@ page_header('Espace formateurs', ['zone' => 'formateur', 'actif' => 'paroisses']
   </section>
   <?php endif; ?>
 
-  <section class="grid g2">
+  <?php $nonLus = messages_non_lus('vers_paroisse', (int)$p['id']); ?>
+  <section class="grid g3">
+    <a class="tile<?= $nonLus ? ' tile-alerte' : '' ?>" href="<?= e(url('formateur/messages.php')) ?>"><span class="tag"><?= icone('mail', 12) ?> <?= $nonLus ? $nonLus . ' non lu(s)' : 'Boîte d’échanges' ?></span><strong>Messages du suivi</strong><span class="muted small">Validations, rejets et messages ; écrire au responsable du suivi</span></a>
     <a class="tile" href="<?= e(url('formateur/cahier.php')) ?>"><span class="tag"><?= icone('photo', 12) ?> Chaque samedi</span><strong>Cahier de suivi</strong><span class="muted small">Envoyer la photo du cahier après la séance</span></a>
     <a class="tile" href="<?= e(url('formateur/comptes-rendus.php')) ?>"><span class="tag">Activités</span><strong>Comptes rendus d’activité</strong><span class="muted small">Signaler une activité avec des photos</span></a>
   </section>
@@ -92,7 +102,28 @@ page_header('Espace formateurs', ['zone' => 'formateur', 'actif' => 'paroisses']
       <?php endforeach; ?>
     </div>
   </section>
+
+  <section class="card stack" id="imprimer-classements">
+    <div><h2>Imprimer le classement de chaque niveau</h2><p class="muted small">Fiche A4 à afficher dans la paroisse, disponible dès que les notes du niveau sont envoyées aux membres.</p></div>
+    <div class="row" style="gap:8px">
+      <?php $envoyes = 0; foreach (NIVEAUX as $code => $nom): $ok = etat_niveau((int)$p['id'], $code, $sid) === 'envoye'; $envoyes += (int)$ok; ?>
+        <?php if ($ok): ?><a class="btn btn-ghost btn-sm" href="<?= e(url('imprimer/fiche-classement.php?n=' . $code . '&s=' . $sid)) ?>"><?= icone('imprimer', 14) ?> <?= e(NIVEAUX_COURTS[$code]) ?></a>
+        <?php else: ?><span class="btn btn-ghost btn-sm" aria-disabled="true" style="opacity:.5" title="Notes pas encore envoyées"><?= e(NIVEAUX_COURTS[$code]) ?></span><?php endif; ?>
+      <?php endforeach; ?>
+      <?php if ($envoyes > 1): ?><a class="btn btn-sm" href="<?= e(url('imprimer/fiche-classement.php?n=tous&s=' . $sid)) ?>"><?= icone('imprimer', 14) ?> Tous les niveaux</a><?php endif; ?>
+    </div>
+  </section>
 <?php endif; ?>
+
+  <form method="post" class="card stack" id="signataires">
+    <?= csrf_field() ?><input type="hidden" name="action" value="signataires">
+    <div><h2>Aumônier et responsable de la paroisse</h2><p class="muted small">Ces deux noms sont imprimés sous les signatures des bulletins de vos membres.</p></div>
+    <div class="row" style="align-items:flex-end">
+      <div class="field" style="flex:1 1 240px"><label for="aum">Nom de l’aumônier de la paroisse</label><input id="aum" name="aumonier" maxlength="120" value="<?= e((string)$p['aumonier']) ?>" placeholder="Ex. Père Jean KOUAMÉ" autocomplete="off"></div>
+      <div class="field" style="flex:1 1 240px"><label for="resp">Nom du responsable de la paroisse</label><input id="resp" name="responsable" maxlength="120" value="<?= e((string)$p['responsable']) ?>" autocomplete="off"></div>
+      <button class="btn">Enregistrer les noms</button>
+    </div>
+  </form>
 
   <details class="card">
     <summary style="cursor:pointer;font-weight:700">Changer le mot de passe des formateurs (commun à tous les formateurs de la paroisse)</summary>

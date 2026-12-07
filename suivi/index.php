@@ -17,6 +17,14 @@ if (is_post()) {
     } elseif ($a === 'libre_sup') {
         q('DELETE FROM samedis_libres WHERE samedi = ? AND paroisse_id = ?', [post('samedi'), (int)post('paroisse')]);
         flash('Samedi retiré : le cahier est de nouveau exigé.', 'warn');
+    } elseif ($a === 'publier') {
+        $cr = one("SELECT * FROM comptes_rendus WHERE id = ? AND statut = 'approuve'", [(int)post('id')]);
+        if ($cr) {
+            q('UPDATE comptes_rendus SET publie_le = ? WHERE id = ?', [$cr['publie_le'] ? null : now(), $cr['id']]);
+            journal(auteur_suivi(), $cr['publie_le'] ? 'activité retirée du site' : 'activité publiée sur le site', $cr['titre']);
+            flash($cr['publie_le'] ? 'Activité retirée du site.' : 'Activité publiée : elle apparaît sur la page d’accueil.', $cr['publie_le'] ? 'warn' : 'ok');
+        }
+        redirect('suivi/index.php#publication');
     } elseif ($a === 'debut' && preg_match('/^\d{4}-\d{2}-\d{2}$/', post('debut'))) {
         set_reglage('cahier_debut', post('debut'));
         flash('Date de début du suivi enregistrée.');
@@ -29,6 +37,9 @@ $stat = [];
 foreach (all("SELECT paroisse_id, SUM(statut = 'en_attente') att, SUM(statut = 'rejete') rej, COUNT(*) n FROM comptes_rendus GROUP BY paroisse_id") as $r) $stat[$r['paroisse_id']]['cr'] = $r;
 foreach (all("SELECT paroisse_id, SUM(statut = 'en_attente') att, SUM(statut = 'rejete') rej, COUNT(*) n FROM cahiers GROUP BY paroisse_id") as $r) $stat[$r['paroisse_id']]['ca'] = $r;
 $libres = all('SELECT l.*, p.nom FROM samedis_libres l LEFT JOIN paroisses p ON p.id = l.paroisse_id ORDER BY l.samedi DESC');
+$aPublier = all("SELECT c.*, p.nom AS paroisse_nom, (SELECT fichier FROM photos_envoyees ph WHERE ph.type = 'cr' AND ph.ref_id = c.id ORDER BY ph.id LIMIT 1) AS photo
+    FROM comptes_rendus c JOIN paroisses p ON p.id = c.paroisse_id WHERE c.statut = 'approuve' ORDER BY c.publie_le IS NULL, c.date_activite DESC LIMIT 24");
+$msgNonLus = messages_non_lus('vers_suivi');
 $totAtt = 0;
 foreach ($stat as $s) $totAtt += (int)($s['cr']['att'] ?? 0) + (int)($s['ca']['att'] ?? 0);
 
@@ -36,7 +47,7 @@ page_header('Suivi des paroisses', ['zone' => 'suivi']);
 ?>
 <main class="wrap section stack" style="gap:24px">
   <div class="page-title" style="margin:0">
-    <span class="kicker">Espace suivi · <?= e(suivi_nom()) ?></span>
+    <span class="kicker">Espace suivi · <?= e(auteur_suivi()) ?></span>
     <h1>Suivi des paroisses</h1>
     <p>Choisissez une paroisse pour voir ses activités et ses cahiers du samedi, les approuver ou les rejeter avec un commentaire. <?= $totAtt ? '<strong>' . $totAtt . ' envoi(s) attendent votre réponse.</strong>' : 'Tout est à jour.' ?></p>
   </div>
@@ -63,6 +74,29 @@ page_header('Suivi des paroisses', ['zone' => 'suivi']);
         <span class="suivi-carte-fleche" aria-hidden="true"><?= icone('fleche', 18) ?></span>
       </a>
     <?php endforeach; ?>
+  </section>
+
+  <section class="stack" id="messages-raccourci">
+    <a class="tile<?= $msgNonLus ? ' tile-alerte' : '' ?>" href="<?= e(url('suivi/messages.php')) ?>"><span class="tag"><?= icone('mail', 12) ?> <?= $msgNonLus ? $msgNonLus . ' non lu(s)' : 'Boîte d’échanges' ?></span><strong>Messages avec les paroisses</strong><span class="muted small">Écrire à toutes les paroisses ou à une seule, lire leurs réponses</span></a>
+  </section>
+
+  <section class="card stack" id="publication">
+    <div><h2>Publication sur le site</h2><p class="muted small">Les activités approuvées que vous publiez apparaissent sur la page d’accueil, dans « Nos dernières activités » : les 4 plus récentes, mises à jour toutes seules.</p></div>
+    <?php if (!$aPublier): ?><p class="muted">Aucune activité approuvée pour l’instant. Approuvez un compte rendu dans la paroisse concernée.</p><?php else: ?>
+    <ul class="publication-liste" role="list">
+      <?php foreach ($aPublier as $c): ?>
+        <li class="<?= $c['publie_le'] ? 'publiee' : '' ?>">
+          <span class="publication-photo"><?php if ($c['photo']): ?><img src="<?= e(photo_url($c['photo'], 'comptes-rendus')) ?>" alt="" loading="lazy"><?php else: ?><?= icone('photo', 22) ?><?php endif; ?></span>
+          <span class="publication-texte"><strong><?= e($c['titre']) ?></strong><span class="muted small"><?= e($c['paroisse_nom']) ?> · <?= e(date_fr($c['date_activite'])) ?><?= $c['lieu'] ? ' · ' . e($c['lieu']) : '' ?></span></span>
+          <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="publier"><input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
+            <?php if ($c['publie_le']): ?><span class="pill pill-ok">Sur le site</span> <button class="lien-discret">Retirer</button>
+            <?php elseif ($c['photo']): ?><button class="btn btn-sm"><?= icone('maison', 14) ?> Publier</button>
+            <?php else: ?><span class="muted small">Sans photo</span><?php endif; ?>
+          </form>
+        </li>
+      <?php endforeach; ?>
+    </ul>
+    <?php endif; ?>
   </section>
 
   <section class="card stack" id="libres">

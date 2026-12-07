@@ -9,8 +9,9 @@ $liste = [];
 if ($qui['role'] === 'admin') {
     foreach (array_keys(NIVEAUX) as $n) foreach (premiers_secteur($sid, $n) as $m) $liste[] = $m;
 } elseif ($qui['role'] === 'membre') {
-    if (!rang_laureat($qui['membre'], $sid)) refuser('Le badge est réservé aux lauréats, après publication du tableau d’honneur.');
-    foreach (premiers_secteur($sid, $qui['membre']['niveau']) as $m) if ((int)$m['id'] === (int)$qui['membre']['id']) $liste[] = $m;
+    $moi = membres_avec_notes($sid, ['membre' => $qui['membre']['id']])[0] ?? null;
+    if (!$moi || !rang_laureat($moi, $sid)) refuser('Le badge est réservé aux lauréats, après publication du tableau d’honneur.');
+    foreach (premiers_secteur($sid, $moi['niveau']) as $m) if ((int)$m['id'] === (int)$moi['id']) $liste[] = $m;
 } else {
     refuser('Réservé à l’administrateur et aux lauréats.');
 }

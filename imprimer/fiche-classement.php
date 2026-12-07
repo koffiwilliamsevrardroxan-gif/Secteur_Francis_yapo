@@ -7,14 +7,19 @@ if (!in_array($qui['role'], ['admin', 'formateur'], true)) refuser('Réservé au
 $sem = semestre_demande();
 $sid = (int)$sem['id'];
 $niveau = get('n');
-if (!isset(NIVEAUX[$niveau])) refuser('Niveau inconnu.');
+if ($niveau !== 'tous' && !isset(NIVEAUX[$niveau])) refuser('Niveau inconnu.');
 $pid = $qui['role'] === 'formateur' ? (int)$qui['paroisse']['id'] : (int)get('p');
 $p = one('SELECT * FROM paroisses WHERE id = ?', [$pid]);
 if (!$p) refuser('Paroisse inconnue.');
-if ($qui['role'] === 'formateur' && etat_niveau($pid, $niveau, $sid) !== 'envoye') refuser('Envoyez d’abord les notes aux membres pour imprimer le classement.');
-
+// « tous » : une fiche par niveau dont les notes sont envoyées
+$niveaux = $niveau === 'tous' ? array_keys(NIVEAUX) : [$niveau];
+if ($qui['role'] === 'formateur') {
+    $niveaux = array_values(array_filter($niveaux, fn($n) => etat_niveau($pid, $n, $sid) === 'envoye'));
+    if (!$niveaux) refuser('Envoyez d’abord les notes aux membres pour imprimer le classement.');
+}
+doc_header('Classement · ' . ($niveau === 'tous' ? 'tous les niveaux' : NIVEAUX[$niveau]) . ' · ' . $p['nom']);
+foreach ($niveaux as $niveau):
 $liste = classer(membres_avec_notes($sid, ['paroisse' => $pid, 'niveau' => $niveau]));
-doc_header('Classement · ' . NIVEAUX[$niveau] . ' · ' . $p['nom']);
 ?>
 <section class="page">
   <?= doc_entete_secteur() ?>
@@ -34,4 +39,5 @@ doc_header('Classement · ' . NIVEAUX[$niveau] . ' · ' . $p['nom']);
   </div>
   <div class="doc-foot"><span>Fait à Adzopé, le <?= date('d/m/Y') ?></span><span>Fiche à afficher dans la paroisse</span></div>
 </section>
-<?php doc_footer();
+<?php endforeach;
+doc_footer();

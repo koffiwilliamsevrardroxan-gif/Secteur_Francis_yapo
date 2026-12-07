@@ -99,3 +99,18 @@ table.doc tfoot td { border-top: 2px solid var(--ink); font-weight: 700; backgro
 .th-level h2 { margin: 0 0 2mm; font-family: "Cormorant Garamond", Georgia, serif; font-size: 20px; color: var(--navy); }
 .th-row { display: grid; grid-template-columns: 14mm 1fr auto; gap: 3mm; align-items: center; padding: 1.5mm 0; border-top: 1px solid #EEF2F7; font-size: 12.5px; }
 .th-row:first-of-type { border-top: 0; }
+
+/* Bulletin du semestre 2 : bilan de l’année et décision finale */
+.bilan-annee { border: 2px solid var(--navy, #0B2A4A); border-radius: 8px; padding: 8px 12px 10px; }
+.bilan-annee h2 { margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--navy, #0B2A4A); }
+.bilan-annee table.doc { margin: 0; }
+.bilan-annee th, .bilan-annee td { text-align: center; }
+.bilan-annee .decision { font-size: 13px; }
+.bilan-annee .decision-admis { color: #13703A; background: #E8F6EE; }
+.bilan-annee .decision-ajourne { color: #A1261B; background: #FBEAE8; }
+
+/* Listes de fin d’année */
+.tag-admis { color: #13703A; font-weight: 800; }
+.tag-ajourne { color: #A1261B; font-weight: 800; }
+.doc h2.section { font-size: 14px; margin: 14px 0 6px; color: var(--navy, #0B2A4A); border-bottom: 2px solid var(--line); padding-bottom: 3px; }
+.badges.badge-seul { grid-template-columns: minmax(0, 92mm); justify-content: center; margin-top: 10mm; }

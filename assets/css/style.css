@@ -1185,3 +1185,94 @@ html:not(.js) .entete-transparente .classement-hero { margin-top: 0; padding-top
 .voir-secret .barre { opacity: 0; transition: opacity .2s; }
 .voir-secret[aria-pressed="true"] { background: var(--navy-800); color: #fff; }
 .voir-secret[aria-pressed="true"] .barre { opacity: 1; }
+
+/* ---------- Notes : valeur refusée (hors 0–20, signe négatif) ---------- */
+input.note-seule.bad { border-color: var(--err); background: var(--err-bg); }
+input.note.refus, input.note-seule.refus { border-color: var(--err); box-shadow: 0 0 0 3px color-mix(in srgb, var(--err) 25%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  input.note.refus, input.note-seule.refus { animation: note-refus .32s ease; }
+}
+@keyframes note-refus { 25% { translate: -3px 0; } 75% { translate: 3px 0; } }
+
+/* ==========================================================================
+   Version 7 : messagerie, distinctions, publication, fin d’année
+   ========================================================================== */
+
+/* Tuile qui demande une action (messages non lus) */
+.tile.tile-alerte { border-color: var(--orange); box-shadow: 0 0 0 3px color-mix(in srgb, var(--orange) 22%, transparent), var(--shadow); }
+.tile.tile-alerte .tag { background: var(--orange); color: var(--navy-950); }
+
+/* Semestre affiché sans liste déroulante (formateurs) */
+.semestre-fixe { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 99px; background: var(--sky-50); border: 1px solid var(--sky-200); color: var(--navy-800); font-weight: 700; font-size: .92rem; }
+
+/* Import refusé : la ligne fautive ressort */
+tr.ligne-refusee td { background: var(--err-bg); }
+tr.ligne-refusee td:first-child { box-shadow: inset 4px 0 0 var(--err); }
+tr.ligne-nouvelle td { background: var(--ok-bg); }
+
+/* ---------- Messagerie ---------- */
+.messagerie { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.messagerie-ecrire { position: sticky; top: 96px; }
+.messagerie-suivi aside .messagerie-ecrire { position: static; }
+.messagerie-paroisses a { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; text-decoration: none; color: var(--ink); font-weight: 600; font-size: .93rem; }
+.messagerie-paroisses a:hover { background: var(--sky-50); }
+.messagerie-paroisses a[aria-current="page"] { background: var(--navy-800); color: #fff; }
+.messagerie-paroisses a[aria-current="page"] .muted { color: var(--sky-200); }
+.messages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.message { position: relative; max-width: 760px; padding: 14px 18px; border-radius: 16px; background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); }
+.message p { margin: 8px 0 0; color: var(--ink-2); line-height: 1.55; }
+.message .lien-discret { display: inline-block; margin-top: 8px; }
+.message-tete { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; align-items: baseline; }
+.message.recu { border-left: 4px solid var(--blue-500); border-top-left-radius: 6px; }
+.message.envoye { margin-left: auto; background: var(--sky-50); border-color: var(--sky-200); border-top-right-radius: 6px; }
+.message.genre-decision { border-left-color: var(--gold); background: linear-gradient(90deg, color-mix(in srgb, var(--gold-200) 35%, #fff), #fff 55%); }
+.message.nouveau::after { content: "Nouveau"; position: absolute; top: -9px; right: 14px; padding: 2px 8px; border-radius: 99px; background: var(--orange); color: var(--navy-950); font-size: .7rem; font-weight: 800; }
+@media (max-width: 860px) {
+  .messagerie { grid-template-columns: 1fr; }
+  .messagerie-ecrire { position: static; }
+  .message.envoye { margin-left: 24px; }
+}
+
+/* ---------- Distinctions dans l’espace membre ---------- */
+.distinctions { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+.distinction { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; padding: 16px 18px; border-radius: 18px; background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); }
+.distinction-semestre, .distinction-annee { background: linear-gradient(135deg, #FFFBF0, #fff 60%); border-color: var(--gold-200); }
+.distinction-medaille { grid-row: span 2; display: grid; place-items: center; color: var(--gold); }
+.distinction-texte { display: flex; flex-direction: column; gap: 2px; }
+.distinction-texte strong { font-size: 1.05rem; color: var(--navy-800); }
+.distinction-liens { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---------- Publication des activités (espace suivi) ---------- */
+.publication-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.publication-liste li { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.publication-liste li:first-child { border-top: 0; }
+.publication-liste li.publiee .publication-photo { outline: 3px solid var(--ok); outline-offset: 2px; }
+.publication-photo { width: 64px; height: 48px; border-radius: 10px; overflow: hidden; display: grid; place-items: center; background: var(--sky-50); color: var(--muted); }
+.publication-photo img { width: 100%; height: 100%; object-fit: cover; }
+.publication-texte { display: flex; flex-direction: column; min-width: 0; }
+.publication-texte strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.publication-liste form { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 560px) {
+  .publication-liste li { grid-template-columns: 52px minmax(0, 1fr); }
+  .publication-liste form { grid-column: 2; }
+}
+
+/* Légende enrichie des dernières activités de l’accueil */
+.activite-carte figcaption small { display: block; margin-top: 4px; font-size: .8rem; font-weight: 500; color: var(--muted); }
+
+/* ---------- Accès des formateurs (tableau de bord) ---------- */
+.acces-formateurs { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 18px; align-items: center; border-left: 5px solid var(--ok); }
+.acces-formateurs.ferme { border-left-color: var(--err); background: linear-gradient(90deg, var(--err-bg), #fff 45%); }
+.acces-icone { width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; background: var(--ok-bg); color: var(--ok); }
+.acces-formateurs.ferme .acces-icone { background: var(--err); color: #fff; }
+.acces-texte { display: flex; flex-direction: column; gap: 6px; }
+.acces-texte h2 { margin: 0; }
+@media (max-width: 760px) {
+  .acces-formateurs { grid-template-columns: auto 1fr; }
+  .acces-formateurs > .btn { grid-column: 1 / -1; justify-self: start; }
+}
+
+/* ---------- Historique des résultats ---------- */
+.historique-niveau { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--sky-50); }
+.historique-niveau > strong { color: var(--navy-800); }
+.historique-semestre h3 { font-size: 1.02rem; margin: 0; }

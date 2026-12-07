@@ -69,6 +69,29 @@
     document.addEventListener('animationend', function (e) { if (e.animationName === 'clic') e.target.classList.remove('clic'); });
   }
 
+  // ---------- Saisie des notes : de 0 à 20 compris, jamais négatives ----------
+  var MSG_NOTE = 'Une note va de 0 à 20 (0 et 20 compris), sans nombre négatif. Écrivez ABS pour un absent.';
+  function noteValide(raw) {
+    return /^\d{1,2}([.]\d{1,2})?$/.test(raw) && +raw >= 0 && +raw <= 20;
+  }
+  // Le signe « - » et les lettres (hors ABS) ne s’écrivent pas dans une case de note
+  document.addEventListener('beforeinput', function (e) {
+    var t = e.target;
+    if (!t.matches || !t.matches('input.note, input.note-seule') || !e.data) return;
+    var permis = t.hasAttribute('data-sans-abs') ? /^[0-9.,]+$/ : /^[0-9.,aAbBsS]+$/;
+    if (!permis.test(e.data)) { e.preventDefault(); t.classList.add('refus'); setTimeout(function () { t.classList.remove('refus'); }, 400); }
+  });
+  tous('input.note-seule').forEach(function (inp) {
+    function verif() {
+      var raw = inp.value.trim().replace(',', '.');
+      var bad = raw !== '' && !noteValide(raw);
+      inp.classList.toggle('bad', bad);
+      inp.setCustomValidity(bad ? MSG_NOTE : '');
+    }
+    inp.addEventListener('input', verif);
+    verif();
+  });
+
   // ---------- Saisie des notes : contrôle et moyenne en direct ----------
   tous('.grade-table tbody tr[data-row]').forEach(function (tr) {
     function calc() {
@@ -76,8 +99,9 @@
       tr.querySelectorAll('input.note').forEach(function (inp) {
         var raw = inp.value.trim().replace(',', '.');
         var isAbs = raw.toUpperCase() === 'ABS';
-        var bad = raw !== '' && !isAbs && (isNaN(+raw) || +raw < 0 || +raw > 20);
+        var bad = raw !== '' && !isAbs && !noteValide(raw);
         inp.classList.toggle('bad', bad);
+        inp.setCustomValidity(bad ? MSG_NOTE : '');
         inp.classList.toggle('abs', isAbs);
         if (raw === '' || bad || isAbs) return;
         var c = inp.getAttribute('data-type') === 'D' ? 2 : 1;

@@ -34,7 +34,7 @@ page_header('Comptes rendus d’activité', ['zone' => 'formateur', 'actif' => '
   <div class="page-title" style="margin:0">
     <span class="kicker">Activités de la paroisse</span>
     <h1>Comptes rendus d’activité</h1>
-    <p>Signalez au responsable du suivi chaque activité réalisée (messe, récollection, sortie, formation…) avec une ou plusieurs photos. Les comptes rendus restent archivés ici.</p>
+    <p>Signalez au responsable du suivi chaque activité réalisée (messe, récollection, sortie, formation…) avec une ou plusieurs photos. Les comptes rendus restent archivés ici ; la validation ou le rejet arrive dans vos <a href="<?= e(url('formateur/messages.php')) ?>">messages</a>.</p>
   </div>
   <form method="post" enctype="multipart/form-data" class="card stack">
     <?= csrf_field() ?>
@@ -60,6 +60,7 @@ page_header('Comptes rendus d’activité', ['zone' => 'formateur', 'actif' => '
             <span class="news-date"><?= icone('calendrier', 14) ?> <?= e(date_longue($c['date_activite'])) ?></span>
             <h3><?= e($c['titre']) ?></h3>
             <?php if ($c['lieu']): ?><span class="muted small"><?= e($c['lieu']) ?></span><?php endif; ?>
+            <?php if (!empty($c['publie_le'])): ?><span class="pill pill-ok" style="align-self:flex-start"><?= icone('maison', 12) ?> Publiée sur le site</span><?php endif; ?>
             <?php if ($c['description']): ?><p class="small" style="color:var(--ink-2)"><?= nl2br(e($c['description'])) ?></p><?php endif; ?>
             <?php if ($ph): ?><div class="thumbs"><?php foreach ($ph as $x): ?><button type="button" class="thumb" data-full="<?= e(photo_url($x['fichier'], 'comptes-rendus')) ?>" aria-label="Agrandir"><img src="<?= e(photo_url($x['fichier'], 'comptes-rendus')) ?>" alt=""></button><?php endforeach; ?></div><?php endif; ?>
             <?php if ($c['commentaire_suivi']): ?><div class="notice <?= $c['statut'] === 'rejete' ? 'warn' : 'ok' ?>" style="padding:10px 12px"><div class="small"><strong>Responsable du suivi :</strong> « <?= e($c['commentaire_suivi']) ?> »</div></div><?php endif; ?>

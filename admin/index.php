@@ -3,6 +3,16 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/app/bootstrap.php';
 exiger_admin();
 
+if (is_post() && post('action') === 'formateurs') {
+    require_post();
+    $fermer = !formateurs_bloques();
+    set_reglage('formateurs_bloques', $fermer ? '1' : '');
+    if ($fermer) set_reglage('formateurs_bloques_motif', mb_substr(post('motif'), 0, 150));
+    journal('Administrateur', $fermer ? 'espace des formateurs fermé' : 'espace des formateurs rouvert', $fermer ? post('motif') : '');
+    flash($fermer ? 'Espace des formateurs fermé : plus personne n’y entre jusqu’à ce que vous le rouvriez. Les formateurs connectés ont été déconnectés.' : 'Espace des formateurs rouvert : chaque paroisse peut de nouveau s’y connecter.', $fermer ? 'warn' : 'ok');
+    redirect('admin/index.php#formateurs');
+}
+
 $courant = semestre_courant();
 $par = paroisses();
 $bloquees = array_values(array_filter($par, fn($p) => paroisse_bloquee((int)$p['id'])));
@@ -37,6 +47,18 @@ page_header('Administration', ['zone' => 'admin']);
     </a>
   </section>
 
+  <?php $ferme = formateurs_bloques(); $msgSuivi = messages_non_lus('vers_suivi'); ?>
+  <form method="post" class="card acces-formateurs<?= $ferme ? ' ferme' : '' ?>" id="formateurs" <?= $ferme ? '' : 'data-confirm="Fermer l’espace des formateurs ? Aucune paroisse ne pourra s’y connecter jusqu’à la réouverture."' ?>>
+    <?= csrf_field() ?><input type="hidden" name="action" value="formateurs">
+    <span class="acces-icone" aria-hidden="true"><?= icone($ferme ? 'cadenas' : 'deverrouiller', 26) ?></span>
+    <div class="acces-texte">
+      <h2><?= $ferme ? 'Espace des formateurs fermé' : 'Espace des formateurs ouvert' ?></h2>
+      <p class="muted small"><?= $ferme ? 'Personne ne peut entrer dans l’espace privé des paroisses' . (reglage('formateurs_bloques_motif') ? ' (' . e((string)reglage('formateurs_bloques_motif')) . ')' : '') . '. Rouvrez-le à la reprise.' : 'Pendant les vacances, fermez-le : aucun formateur ne pourra entrer tant que vous ne le rouvrez pas.' ?></p>
+      <?php if (!$ferme): ?><div class="field" style="max-width:340px"><label for="motif-fermeture">Motif affiché aux formateurs (facultatif)</label><input id="motif-fermeture" name="motif" maxlength="150" placeholder="Ex. vacances de Noël"></div><?php endif; ?>
+    </div>
+    <button class="btn <?= $ferme ? '' : 'btn-danger' ?>"><?= $ferme ? 'Rouvrir l’espace des formateurs' : 'Fermer l’espace des formateurs' ?></button>
+  </form>
+
   <section class="stack" style="gap:12px">
     <h2>Raccourcis</h2>
     <div class="admin-tiles">
@@ -44,6 +66,10 @@ page_header('Administration', ['zone' => 'admin']);
       <a class="tile" href="<?= e(url('admin/exports.php')) ?>"><span class="tag xl">PDF · Excel</span><strong>Impressions et exports</strong><span class="muted small">Bulletins, diplômes, classements, notes</span></a>
       <a class="tile" href="<?= e(url('admin/nouvelles.php')) ?>"><span class="tag">Site</span><strong>Écrire une nouvelle</strong><span class="muted small">Activités et annonces de l’accueil</span></a>
       <a class="tile" href="<?= e(url('admin/bilan.php')) ?>"><span class="tag">PDF</span><strong>Bilan du semestre</strong><span class="muted small">Statistiques et graphiques</span></a>
+      <a class="tile<?= $msgSuivi ? ' tile-alerte' : '' ?>" href="<?= e(url('suivi/messages.php')) ?>"><span class="tag"><?= $msgSuivi ? $msgSuivi . ' non lu(s)' : 'Messages' ?></span><strong>Messages aux paroisses</strong><span class="muted small">Écrire à toutes les paroisses ou à une seule</span></a>
+      <a class="tile" href="<?= e(url('admin/fin-annee.php')) ?>"><span class="tag">Année</span><strong>Fin d’année</strong><span class="muted small">Admis, ajournés, lauréats, archivage</span></a>
+      <a class="tile" href="<?= e(url('admin/diplomes.php')) ?>"><span class="tag">PDF</span><strong>Créer un diplôme</strong><span class="muted small">Diplôme suivi du badge</span></a>
+      <a class="tile" href="<?= e(url('admin/historique.php')) ?>"><span class="tag">PDF</span><strong>Historique des résultats</strong><span class="muted small">Tableaux d’honneur et classements</span></a>
     </div>
   </section>
 
