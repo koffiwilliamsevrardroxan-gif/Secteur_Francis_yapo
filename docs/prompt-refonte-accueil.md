@@ -126,6 +126,49 @@ Ordre conseillé :
 
 Quand une section contient beaucoup de photos, utilise une bande qui défile en continu plutôt qu'une longue grille. L'animation doit rester fluide (`transform` uniquement) et s'arrêter si l'utilisateur réduit les animations.
 
+### 2.7 Des animations sur TOUTE la page (demande explicite)
+
+Je veux une page vivante, animée du haut jusqu'en bas, pas seulement le bandeau. C'est ma demande explicite : elle passe avant le conseil de « motion sparingly » du skill frontend-design. Les animations doivent rester élégantes, jamais criardes.
+
+À mettre en place sur toute la page d'accueil :
+
+- **En-tête :** il devient plus compact et légèrement translucide (flou d'arrière-plan) quand on fait défiler la page. Le lien du menu actif a un soulignement animé.
+- **Bandeau :**
+  - les photos glissent vers la gauche avec un zoom lent ;
+  - le logo arrive en douceur avec un halo qui « respire » ;
+  - le titre apparaît mot par mot ;
+  - un léger effet de profondeur (parallaxe) quand on fait défiler la page ;
+  - une petite flèche animée invite à descendre.
+- **Apparition des sections :** chaque titre, texte, carte et photo apparaît au moment où il entre à l'écran. Utilise un fondu avec un léger glissement ou un zoom. Les éléments d'une même grille apparaissent l'un après l'autre (effet cascade).
+  - Utilise les **animations liées au défilement CSS** (`animation-timeline: view()`) quand le navigateur les gère.
+  - Sinon, prends `IntersectionObserver` comme solution de repli.
+- **Chiffres clés :** les nombres comptent de 0 jusqu'à leur valeur quand ils apparaissent.
+- **Titres de section :** un trait or ou orange se dessine sous le titre à son apparition.
+- **Photos :**
+  - zoom doux et voile qui se lève au survol, avec la légende qui monte ;
+  - les bandes qui défilent (Bureau sectoriel, Prises d'aubes) tournent en continu, dans des sens opposés.
+- **Cartes (paroisses, nouvelles) :** elles se soulèvent au survol avec une ombre plus marquée, et la photo zoome légèrement.
+- **Boutons :** un reflet lumineux passe sur le bouton principal au survol, et une petite animation se joue au clic.
+- **Séparateurs entre sections :** des vagues ou courbes aux couleurs du logo, avec un mouvement lent.
+- **Visionneuse plein écran :** ouverture et fermeture avec un zoom fluide, et glissement entre les photos.
+- **Changement de page :** une transition douce entre les pages du site, avec les View Transitions entre documents (`@view-transition { navigation: auto; }`).
+- **Bouton « Revenir en haut » :** il apparaît après un certain défilement, avec un anneau de progression de lecture.
+
+Sur les autres pages publiques (Nouvelles, Paroisses, Classement, Tableau d'honneur, Membre), applique le même langage d'animation, en plus discret :
+- apparition des contenus au défilement ;
+- cartes au survol ;
+- podium du classement qui monte ;
+- médailles qui brillent sur le tableau d'honneur.
+
+Dans les espaces formateur, suivi et administration, garde des animations très légères (survols, ouverture des panneaux, messages de confirmation) pour ne pas gêner le travail.
+
+Règles techniques pour toutes les animations :
+- n'anime que `transform` et `opacity`, pour qu'elles restent fluides même sur un téléphone d'entrée de gamme ;
+- regroupe tout dans `assets/css/style.css` et `assets/js/app.js`, sans bibliothèque externe ;
+- si l'utilisateur a choisi `prefers-reduced-motion: reduce`, tout s'affiche directement, sans mouvement, et les bandes ne défilent plus ;
+- aucun contenu ne doit rester invisible si le JavaScript ne se charge pas ;
+- les animations ne doivent pas provoquer de décalage de mise en page (CLS).
+
 ## 3. Photos des paroisses
 
 - Attribue ces photos aux paroisses par défaut :
