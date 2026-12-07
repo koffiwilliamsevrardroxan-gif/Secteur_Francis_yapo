@@ -190,3 +190,13 @@ CREATE TABLE IF NOT EXISTS samedis_libres (
   motif VARCHAR(150) NULL,
   PRIMARY KEY (samedi, paroisse_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------- Version 4 : photos du bandeau d’accueil ----------
+
+CREATE TABLE IF NOT EXISTS bandeau (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  fichier VARCHAR(120) NOT NULL,
+  legende VARCHAR(150) NULL,
+  ordre INT NOT NULL DEFAULT 0,
+  cree_le DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

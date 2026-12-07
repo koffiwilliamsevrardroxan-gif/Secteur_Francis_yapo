@@ -392,7 +392,7 @@ function paroisses(): array
     return all('SELECT * FROM paroisses ORDER BY ordre, nom');
 }
 
-const VERSION_BASE = 3;
+const VERSION_BASE = 4;
 
 /** Met à jour la base d’un site déjà installé (nouvelles tables), une seule fois. */
 function migrer_base(): void

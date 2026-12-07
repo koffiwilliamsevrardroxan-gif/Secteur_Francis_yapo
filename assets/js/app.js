@@ -46,6 +46,50 @@
     window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
   }
 
+  // Accueil : diaporama des paroisses
+  var dia = document.querySelector('[data-diaporama]');
+  if (dia) {
+    var slides = dia.querySelectorAll('.slide');
+    var points = dia.querySelectorAll('.slide-point');
+    var legende = dia.querySelector('.slide-legende');
+    var pause = dia.querySelector('.slide-pause');
+    var duree = 6000, idx = 0, minuteur = null;
+    var reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    dia.style.setProperty('--duree', duree + 'ms');
+    function aller(n) {
+      slides[idx].classList.remove('is-on');
+      if (points[idx]) { points[idx].classList.remove('is-on'); points[idx].removeAttribute('aria-current'); }
+      idx = (n + slides.length) % slides.length;
+      var img = slides[idx].querySelector('img');
+      if (img && img.loading === 'lazy') img.loading = 'eager';
+      slides[idx].classList.add('is-on');
+      if (points[idx]) { points[idx].classList.add('is-on'); points[idx].setAttribute('aria-current', 'true'); }
+      if (legende) legende.textContent = slides[idx].getAttribute('data-legende') || '';
+    }
+    function lancer() {
+      arreter();
+      if (slides.length < 2) return;
+      dia.classList.add('en-lecture');
+      minuteur = setInterval(function () { aller(idx + 1); }, duree);
+    }
+    function arreter() { clearInterval(minuteur); minuteur = null; dia.classList.remove('en-lecture'); }
+    points.forEach(function (p, i) {
+      p.addEventListener('click', function () { aller(i); if (minuteur) lancer(); });
+    });
+    if (pause) pause.addEventListener('click', function () {
+      var enPause = pause.getAttribute('aria-pressed') === 'true';
+      pause.setAttribute('aria-pressed', enPause ? 'false' : 'true');
+      pause.setAttribute('aria-label', enPause ? 'Mettre le défilement en pause' : 'Reprendre le défilement');
+      if (enPause) lancer(); else arreter();
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) arreter();
+      else if (!reduit && (!pause || pause.getAttribute('aria-pressed') !== 'true')) lancer();
+    });
+    if (reduit && pause) { pause.setAttribute('aria-pressed', 'true'); pause.setAttribute('aria-label', 'Reprendre le défilement'); }
+    else lancer();
+  }
+
   // Photos en plein écran : tout bouton .thumb[data-full], groupé par .thumbs
   var lb = null, liste = [], pos = 0;
   function montrer() {

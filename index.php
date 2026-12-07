@@ -8,21 +8,56 @@ $texte = reglage('accueil_texte', '');
 $nouvelles = all("SELECT * FROM nouvelles WHERE statut = 'en_ligne' ORDER BY date_evt DESC LIMIT 3");
 $photos = all('SELECT * FROM galerie ORDER BY cree_le DESC LIMIT 12');
 
+// Photos du bandeau : celles choisies par l’administrateur, sinon les photos des paroisses
+$slides = [];
+foreach (all('SELECT * FROM bandeau ORDER BY ordre, id') as $b) {
+    $slides[] = ['src' => photo_url($b['fichier'], 'bandeau'), 'legende' => (string)$b['legende']];
+}
+if (!$slides) {
+    foreach (all("SELECT nom, photo FROM paroisses WHERE photo IS NOT NULL AND photo <> '' ORDER BY ordre, nom") as $p) {
+        $slides[] = ['src' => photo_url($p['photo'], 'paroisses'), 'legende' => $p['nom']];
+    }
+}
+
 page_header('Accueil', ['actif' => 'accueil']);
 ?>
-<section class="hero">
-  <div class="wrap hero-in">
-    <img class="hero-logo" src="<?= e(asset('assets/img/logo.jpg')) ?>" alt="Logo de la coordination sectorielle des servants de messe, secteur Père Francis Yapo Yapo d’Adzopé" width="260" height="260">
-    <div class="hero-text">
-      <span class="kicker">Diocèse d’Agboville</span>
-      <h1>Coordination sectorielle des <em>servants de messe</em></h1>
-      <p class="lead">Secteur Père Francis Yapo Yapo d’Adzopé. Dix paroisses, une même mission : servir le Seigneur à l’autel avec joie, se former et grandir ensemble dans la foi.</p>
-      <div class="hero-cta">
-        <a class="btn btn-light" href="<?= e(url('paroisses.php')) ?>">Découvrir nos paroisses <?= icone('fleche', 18) ?></a>
-        <a class="btn btn-ghost" href="<?= e(url('nouvelles.php')) ?>">Lire les nouvelles</a>
-      </div>
+<section class="hero hero-accueil<?= $slides ? ' has-slides' : '' ?>"<?= $slides ? ' data-diaporama' : '' ?>>
+  <?php if ($slides): ?>
+  <div class="slides" aria-hidden="true">
+    <?php foreach ($slides as $i => $sl): ?>
+      <figure class="slide<?= $i === 0 ? ' is-on' : '' ?>" data-legende="<?= e($sl['legende']) ?>"><img src="<?= e($sl['src']) ?>" alt="" <?= $i === 0 ? 'fetchpriority="high"' : 'loading="lazy"' ?> decoding="async"></figure>
+    <?php endforeach; ?>
+  </div>
+  <?php endif; ?>
+  <div class="hero-veil" aria-hidden="true"></div>
+
+  <div class="wrap hero-centre">
+    <img class="hero-logo" src="<?= e(asset('assets/img/logo.jpg')) ?>" alt="Logo de la coordination sectorielle des servants de messe, secteur Père Francis Yapo Yapo d’Adzopé" width="240" height="240">
+    <h1>Coordination sectorielle des servants de messe</h1>
+    <p class="hero-secteur">Secteur Père Francis Yapo Yapo d’Adzopé, diocèse d’Agboville</p>
+    <p class="lead">Dix paroisses, une même mission : servir le Seigneur à l’autel avec joie, se former et grandir ensemble dans la foi.</p>
+    <div class="hero-cta">
+      <a class="btn btn-light" href="<?= e(url('paroisses.php')) ?>">Découvrir nos paroisses</a>
+      <a class="btn btn-ghost" href="<?= e(url('nouvelles.php')) ?>">Lire les nouvelles</a>
     </div>
   </div>
+
+  <?php if ($slides): ?>
+  <div class="wrap hero-pied">
+    <p class="slide-legende" aria-live="polite"><?= e($slides[0]['legende']) ?></p>
+    <?php if (count($slides) > 1): ?>
+    <div class="slide-commandes">
+      <div class="slide-points" role="group" aria-label="Choisir la photo">
+        <?php foreach ($slides as $i => $sl): ?><button type="button" class="slide-point<?= $i === 0 ? ' is-on' : '' ?>" aria-label="<?= e($sl['legende'] ?: 'Photo ' . ($i + 1)) ?>"<?= $i === 0 ? ' aria-current="true"' : '' ?>><span></span></button><?php endforeach; ?>
+      </div>
+      <button type="button" class="slide-pause" aria-label="Mettre le défilement en pause" aria-pressed="false">
+        <svg class="ico-pause" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z" fill="currentColor"/></svg>
+        <svg class="ico-lecture" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+      </button>
+    </div>
+    <?php endif; ?>
+  </div>
+  <?php endif; ?>
   <svg class="wave" viewBox="0 0 1440 48" preserveAspectRatio="none" aria-hidden="true"><path d="M0 48h1440V18c-240 26-480 30-720 14S240 0 0 22z" fill="#F6FAFE"/></svg>
 </section>
 
