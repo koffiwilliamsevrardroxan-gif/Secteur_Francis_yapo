@@ -1176,3 +1176,12 @@ html:not(.js) .entete-transparente .classement-hero { margin-top: 0; padding-top
   :is(.zone-admin, .zone-suivi, .zone-formateur) main.stack > *, .dossiers > .dossier, .suivi-grille > .suivi-carte, .nouvelles-grille > .news { animation: none; }
 }
 @keyframes cascade-entree { from { opacity: 0; transform: translateY(18px); } }
+
+/* Mot de passe : bouton « Afficher / Masquer » dans le champ */
+.champ-secret { position: relative; display: block; }
+.champ-secret input { width: 100%; padding-right: 118px; }
+.voir-secret { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--sky-50); color: var(--blue-600); font: inherit; font-size: .84rem; font-weight: 700; cursor: pointer; transition: background-color .2s, color .2s; }
+.voir-secret:hover { background: var(--sky-100); color: var(--navy-800); }
+.voir-secret .barre { opacity: 0; transition: opacity .2s; }
+.voir-secret[aria-pressed="true"] { background: var(--navy-800); color: #fff; }
+.voir-secret[aria-pressed="true"] .barre { opacity: 1; }

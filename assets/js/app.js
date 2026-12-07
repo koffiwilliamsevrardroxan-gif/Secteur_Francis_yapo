@@ -13,6 +13,31 @@
     });
   }
 
+  // ---------- Mot de passe : bouton « Afficher » pour voir ce qu'on tape ----------
+  var OEIL = '<svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="barre" d="M4 4l16 16"/></svg>';
+  tous('input[type="password"]').forEach(function (champ) {
+    var boite = document.createElement('span');
+    boite.className = 'champ-secret';
+    champ.parentNode.insertBefore(boite, champ);
+    boite.appendChild(champ);
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'voir-secret';
+    btn.setAttribute('aria-pressed', 'false');
+    if (champ.id) btn.setAttribute('aria-controls', champ.id);
+    btn.innerHTML = OEIL + '<span>Afficher</span>';
+    boite.appendChild(btn);
+    btn.addEventListener('click', function () {
+      var voir = champ.type === 'password';
+      champ.type = voir ? 'text' : 'password';
+      btn.setAttribute('aria-pressed', voir ? 'true' : 'false');
+      btn.querySelector('span').textContent = voir ? 'Masquer' : 'Afficher';
+      champ.focus();
+    });
+    // Remis en mode caché à l'envoi : le navigateur peut ainsi proposer d'enregistrer le mot de passe.
+    if (champ.form) champ.form.addEventListener('submit', function () { champ.type = 'password'; });
+  });
+
   // ---------- Menus (site et administration) ----------
   function bascule(btn, panneau) {
     if (!btn || !panneau) return;
