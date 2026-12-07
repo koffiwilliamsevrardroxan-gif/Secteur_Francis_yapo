@@ -232,6 +232,8 @@ Ne touche pas aux documents imprimables (`imprimer/`), sauf pour corriger un dé
 
 ## 6. Administration : tout contrôler, de façon bien rangée
 
+**Principe :** tout ce qui s'affiche sur le site public doit pouvoir être changé depuis l'administration, sans toucher au code. Cela vaut pour les textes, les photos, les sections, les contacts et le pied de page. Les règles de blocage des cahiers aussi doivent se régler depuis l'administration. Si tu trouves un élément du site qui n'est pas encore modifiable, ajoute-le.
+
 Réorganise l'administration avec un **menu latéral clair** (un menu déroulant sur mobile), en groupes :
 
 1. **Tableau de bord** : vue d'ensemble, alertes (cahiers en retard, paroisses bloquées, semestre en cours).
