@@ -10,7 +10,6 @@ function icone(string $nom, int $taille = 20): string
         'imprimer' => '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/>',
         'excel' => '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 13l4 5M13 13l-4 5"/>',
         'upload' => '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
-        'archive' => '<path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/>',
         'trophee' => '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
         'utilisateur' => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
         'eglise' => '<path d="M12 2v4M10 4h4"/><path d="M6 21V11l6-5 6 5v10"/><path d="M3 21h18"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/>',
@@ -42,6 +41,7 @@ function icone(string $nom, int $taille = 20): string
         'whatsapp' => '<path d="M4 20l1.3-4A8 8 0 1 1 8 19z"/><path d="M9 9.5c.5 2 2 3.5 4.5 4.5l1.3-1.2 2 .9-.4 1.6c-3.6.3-7.6-3.5-7.6-7.2l1.6-.4.8 2z"/>',
         'youtube' => '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/>',
         'tiktok' => '<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.5 2.8 2.4 4.5 5 4.6"/>',
+        'cloche' => '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
         'deverrouiller' => '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
     ][$nom] ?? '';
     return '<svg class="ico" width="' . $taille . '" height="' . $taille . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $p . '</svg>';
@@ -59,14 +59,13 @@ const MENU_ADMIN = [
         ['admin/semestres.php', 'Semestres', 'calendrier'],
         ['admin/paroisses.php', 'Paroisses', 'eglise'],
         ['admin/publications.php', 'Publications', 'trophee'],
+        ['admin/fin-annee.php', 'Fin d’année', 'check'],
+        ['admin/diplomes.php', 'Diplômes', 'etoile'],
+        ['admin/historique.php', 'Historique des résultats', 'journal'],
         ['admin/bilan.php', 'Bilan du semestre', 'graph'],
-        ['admin/resultats.php', 'Résultats et archives', 'archive'],
         ['admin/exports.php', 'Impressions et exports', 'imprimer'],
     ],
-    'Suivi' => [
-        ['admin/cahiers.php', 'Suivi des cahiers', 'cahier'],
-        ['admin/activites.php', 'Activités réalisées', 'calendrier'],
-    ],
+    'Suivi' => [['admin/cahiers.php', 'Suivi des cahiers', 'cahier'], ['admin/activites.php', 'Activités réalisées', 'calendrier'], ['suivi/messages.php', 'Messages aux paroisses', 'mail'], ['suivi/index.php', 'Espace suivi', 'photo']],
     'Sécurité' => [['admin/reglages.php', 'Sécurité et réglages', 'bouclier']],
 ];
 
@@ -122,15 +121,19 @@ function page_header(string $titre, array $o = []): void
       if (appareil_admin()) {
           echo '<a class="menu-admin" href="' . e(url('admin/index.php')) . '"' . ($zone === 'admin' ? ' aria-current="page"' : '') . '>' . icone('cle', 16) . ' Administration</a>';
       }
+      if (admin_connecte() && !in_array($zone, ['suivi', 'formateur'], true)) {
+          echo cloche(messages_non_lus('vers_suivi'), 'suivi/messages.php');
+      }
       ?>
     </nav>
   </div>
   <?php if ($zone === 'formateur' && ($p = formateur_paroisse())): ?>
   <div class="subbar"><div class="wrap subbar-in">
-    <span><?= icone('cadenas', 16) ?> Espace formateurs · <strong><?= e($p['nom']) ?></strong></span>
+    <span class="subbar-titre"><?= icone('cadenas', 16) ?> Espace formateurs · <strong><?= e($p['nom']) ?></strong> <?= cloche(messages_non_lus('vers_paroisse', (int)$p['id']), 'formateur/messages.php') ?></span>
     <nav aria-label="Espace formateurs">
-      <?php foreach (['formateur/index.php' => 'Les niveaux', 'formateur/cahier.php' => 'Cahier de suivi', 'formateur/comptes-rendus.php' => 'Comptes rendus', 'formateur/import.php' => 'Importer la liste', 'formateur/renvois.php' => 'Servants renvoyés'] as $h => $t): ?>
-        <a href="<?= e(url($h)) ?>"<?= basename($_SERVER['SCRIPT_NAME'] ?? '') === basename($h) ? ' aria-current="page"' : '' ?>><?= e($t) ?></a>
+      <?php $nl = messages_non_lus('vers_paroisse', (int)$p['id']);
+      foreach (['formateur/index.php' => 'Les niveaux', 'formateur/messages.php' => 'Messages', 'formateur/cahier.php' => 'Cahier de suivi', 'formateur/comptes-rendus.php' => 'Comptes rendus', 'formateur/import.php' => 'Importer la liste', 'formateur/renvois.php' => 'Servants renvoyés'] as $h => $t): ?>
+        <a href="<?= e(url($h)) ?>"<?= basename($_SERVER['SCRIPT_NAME'] ?? '') === basename($h) ? ' aria-current="page"' : '' ?>><?= e($t) ?><?= $h === 'formateur/messages.php' && $nl ? ' <b class="tab-compte">' . $nl . '</b>' : '' ?></a>
       <?php endforeach; ?>
       <form method="post" action="<?= e(url('deconnexion.php')) ?>"><?= csrf_field() ?><button class="link">Se déconnecter</button></form>
     </nav>
@@ -140,11 +143,13 @@ function page_header(string $titre, array $o = []): void
     <span><?= icone('utilisateur', 16) ?> Espace membre · <strong><?= e($m['nom'] . ' ' . $m['prenoms']) ?></strong></span>
     <nav aria-label="Espace membre"><form method="post" action="<?= e(url('deconnexion.php')) ?>"><?= csrf_field() ?><button class="link">Se déconnecter</button></form></nav>
   </div></div>
-  <?php elseif ($zone === 'suivi' && suivi_connecte()): ?>
+  <?php elseif ($zone === 'suivi' && acces_suivi()): $nls = messages_non_lus('vers_suivi'); ?>
   <div class="subbar subbar-suivi"><div class="wrap subbar-in">
-    <span><?= icone('photo', 16) ?> Espace suivi des paroisses · <strong><?= e(suivi_nom()) ?></strong></span>
+    <span class="subbar-titre"><?= icone('photo', 16) ?> Espace suivi des paroisses · <strong><?= e(auteur_suivi()) ?></strong> <?= cloche($nls, 'suivi/messages.php') ?></span>
     <nav aria-label="Espace suivi">
       <a href="<?= e(url('suivi/index.php')) ?>">Les paroisses</a>
+      <a href="<?= e(url('suivi/messages.php')) ?>"<?= basename($_SERVER['SCRIPT_NAME'] ?? '') === 'messages.php' ? ' aria-current="page"' : '' ?>>Messages<?= $nls ? ' <b class="tab-compte">' . $nls . '</b>' : '' ?></a>
+      <a href="<?= e(url('suivi/index.php#publication')) ?>">Publication</a>
       <a href="<?= e(url('suivi/index.php#libres')) ?>">Samedis sans séance</a>
       <a href="<?= e(url('suivi/profil.php')) ?>">Mon profil</a>
       <form method="post" action="<?= e(url('suivi/deconnexion.php')) ?>"><?= csrf_field() ?><button class="link">Se déconnecter</button></form>
@@ -172,14 +177,29 @@ function page_header(string $titre, array $o = []): void
     if ($zone === 'formateur' && !array_filter($f, fn($x) => $x[0] === 'err') && ($pp = formateur_paroisse()) && ($r = rappel_cahier((int)$pp['id']))) {
         $f[] = [$r[0] === 'info' ? 'ok' : $r[0], $r[1]];
     }
+    // Prévenir qu’un message attend (sauf sur la page des messages elle-même)
+    $surMessages = basename($_SERVER['SCRIPT_NAME'] ?? '') === 'messages.php';
+    if (!$surMessages && $zone === 'formateur' && ($pp = formateur_paroisse()) && ($n = messages_non_lus('vers_paroisse', (int)$pp['id']))) {
+        $f[] = ['info', "Vous avez $n nouveau(x) message(s) du responsable du suivi : ouvrez « Messages »."];
+    } elseif (!$surMessages && $zone === 'suivi' && acces_suivi() && ($n = messages_non_lus('vers_suivi'))) {
+        $f[] = ['info', "Les paroisses vous ont envoyé $n nouveau(x) message(s) : ouvrez « Messages »."];
+    }
     if ($f) {
         echo '<div class="wrap flashes" role="status">';
         foreach ($f as [$t, $msg]) {
-            echo '<div class="flash flash-' . e($t) . '">' . icone($t === 'ok' ? 'check' : 'cadenas', 18) . '<span>' . e($msg) . '</span></div>';
+            echo '<div class="flash flash-' . e($t) . '">' . icone($t === 'ok' ? 'check' : ($t === 'info' ? 'cloche' : 'cadenas'), 18) . '<span>' . e($msg) . '</span></div>';
         }
         echo '</div>';
     }
     echo '<div id="contenu"></div>';
+}
+
+/** Cloche : messages non lus de l’espace (paroisse ou suivi). */
+function cloche(int $n, string $href): string
+{
+    $lab = $n ? $n . ' nouveau' . ($n > 1 ? 'x' : '') . ' message' . ($n > 1 ? 's' : '') : 'Aucun nouveau message';
+    return '<a class="cloche' . ($n ? ' sonne' : '') . '" href="' . e(url($href)) . '" aria-label="' . e($lab) . '" title="' . e($lab) . '">' . icone('cloche', 20)
+        . ($n ? '<b class="cloche-compte" aria-hidden="true">' . ($n > 99 ? '99+' : $n) . '</b>' : '') . '</a>';
 }
 
 /** En-tête de page commun : titre, phrase d’explication, actions éventuelles à droite. */
@@ -328,6 +348,16 @@ function signatures_secteur(?string $aumParoisse = null): string
     ];
     $h = '<section class="signatures">';
     foreach ($s as [$role, $nom]) {
+        $h .= '<div><strong>' . e($role) . '</strong><span class="sig-space"></span><span class="sig-line"></span><span>' . e($nom ?: ' ') . '</span></div>';
+    }
+    return $h . '</section>';
+}
+
+/** Signatures du bulletin : l’aumônier et le responsable de la paroisse (renseignés par les formateurs). */
+function signatures_paroisse(array $paroisse): string
+{
+    $h = '<section class="signatures" style="grid-template-columns:repeat(2,1fr)">';
+    foreach ([['L’Aumônier de paroisse', $paroisse['aumonier'] ?? ''], ['Le Responsable de paroisse', $paroisse['responsable'] ?? '']] as [$role, $nom]) {
         $h .= '<div><strong>' . e($role) . '</strong><span class="sig-space"></span><span class="sig-line"></span><span>' . e($nom ?: ' ') . '</span></div>';
     }
     return $h . '</section>';

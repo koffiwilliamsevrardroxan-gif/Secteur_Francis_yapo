@@ -56,7 +56,7 @@ page_header('Sécurité et réglages', ['zone' => 'admin']);
 
   <form method="post" class="card stack" id="signatures">
     <?= csrf_field() ?><input type="hidden" name="action" value="signatures">
-    <div><h2>Noms imprimés sous les signatures</h2><p class="muted small">Bulletins, diplômes, attestations. L’aumônier de chaque paroisse se règle dans « Paroisses ».</p></div>
+    <div><h2>Noms imprimés sous les signatures</h2><p class="muted small">Diplômes, attestations, tableaux d’honneur. Les bulletins portent la signature de l’aumônier et du responsable de chaque paroisse : les formateurs les renseignent eux-mêmes dans leur espace.</p></div>
     <div class="row" style="align-items:flex-end">
       <div class="field" style="flex:1 1 240px"><label for="as">Aumônier sectoriel</label><input id="as" name="aumonier" value="<?= e((string)reglage('nom_aumonier_sectoriel', '')) ?>"></div>
       <div class="field" style="flex:1 1 240px"><label for="fs">Formateur sectoriel</label><input id="fs" name="formateur" value="<?= e((string)reglage('nom_formateur_sectoriel', '')) ?>"></div>

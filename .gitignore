@@ -9,3 +9,7 @@ uploads/accueil/*
 uploads/activites/*
 !uploads/*/.gitkeep
 .DS_Store
+
+# Accès locaux (mots de passe) : jamais sur GitHub
+docs/acces-local.md
+docs/acces-local.txt

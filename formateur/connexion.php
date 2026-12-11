@@ -9,6 +9,11 @@ if (!$p) {
 if (formateur_paroisse() && (int)formateur_paroisse()['id'] === (int)$p['id']) {
     redirect('formateur/index.php');
 }
+if (is_post() && formateurs_bloques()) {
+    require_post();
+    flash(message_formateurs_bloques(), 'err');
+    redirect('formateur/connexion.php?p=' . $p['id']);
+}
 if (is_post()) {
     require_post();
     $cle = 'formateur:' . $p['id'] . ':' . ip();
@@ -33,6 +38,7 @@ page_header('Espace formateurs', ['actif' => 'paroisses']);
       <span class="kicker"><?= icone('cadenas', 14) ?> Espace formateurs</span>
       <h1 style="font-size:1.5rem"><?= e($p['nom']) ?></h1>
       <p class="muted">Entrez le mot de passe des formateurs de la paroisse.</p>
+      <?php if (formateurs_bloques()): ?><div class="notice warn" style="text-align:left"><?= icone('cadenas', 20) ?><div><?= e(message_formateurs_bloques()) ?></div></div><?php endif; ?>
     </div>
     <form method="post">
       <?= csrf_field() ?>

@@ -6,7 +6,8 @@ $qui = qui_imprime();
 $sem = semestre_demande();
 $sid = (int)$sem['id'];
 if ($qui['role'] === 'membre') {
-    if (!rang_laureat($qui['membre'], $sid)) refuser('L’impression du tableau d’honneur est réservée à l’administrateur et aux lauréats.');
+    $moi = membres_avec_notes($sid, ['membre' => $qui['membre']['id']])[0] ?? null;
+    if (!$moi || !rang_laureat($moi, $sid)) refuser('L’impression du tableau d’honneur est réservée à l’administrateur et aux lauréats.');
 } elseif ($qui['role'] !== 'admin') {
     refuser('L’impression du tableau d’honneur est réservée à l’administrateur et aux lauréats.');
 }

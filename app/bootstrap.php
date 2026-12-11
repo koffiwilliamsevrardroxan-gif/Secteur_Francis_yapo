@@ -37,7 +37,7 @@ require APP_DIR . '/db.php';
 require APP_DIR . '/helpers.php';
 require APP_DIR . '/auth.php';
 require APP_DIR . '/calc.php';
-require APP_DIR . '/annee.php';
+require APP_DIR . '/activites.php';
 require APP_DIR . '/suivi.php';
 require APP_DIR . '/accueil.php';
 require APP_DIR . '/layout.php';

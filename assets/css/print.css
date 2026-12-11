@@ -100,12 +100,29 @@ table.doc tfoot td { border-top: 2px solid var(--ink); font-weight: 700; backgro
 .th-row { display: grid; grid-template-columns: 14mm 1fr auto; gap: 3mm; align-items: center; padding: 1.5mm 0; border-top: 1px solid #EEF2F7; font-size: 12.5px; }
 .th-row:first-of-type { border-top: 0; }
 
-/* Résultats de fin d’année et registre des activités */
-.doc-h3 { margin: 5mm 0 2mm; font-size: 12pt; color: #0B2A4A; border-left: 3px solid #E3AE34; padding-left: 3mm; break-after: avoid; }
-table.doc th.doc-groupe { text-align: left; font-size: 9.5pt; letter-spacing: .02em; }
-table.doc th.doc-groupe.admis { background: #E3F6EE; color: #0E7A4E; }
-table.doc th.doc-groupe.ajourne { background: #FDECEA; color: #B42318; }
-table.doc tr { break-inside: avoid; }
+/* Bulletin du semestre 2 : bilan de l’année et décision finale */
+.bilan-annee { border: 2px solid var(--navy, #0B2A4A); border-radius: 8px; padding: 8px 12px 10px; }
+.bilan-annee h2 { margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--navy, #0B2A4A); }
+.bilan-annee table.doc { margin: 0; }
+.bilan-annee th, .bilan-annee td { text-align: center; }
+.bilan-annee .decision { font-size: 13px; }
+.bilan-annee .decision-admis { color: #13703A; background: #E8F6EE; }
+.bilan-annee .decision-ajourne { color: #A1261B; background: #FBEAE8; }
+
+/* Listes de fin d’année */
+.tag-admis { color: #13703A; font-weight: 800; }
+.tag-ajourne { color: #A1261B; font-weight: 800; }
+.doc h2.section { font-size: 14px; margin: 14px 0 6px; color: var(--navy, #0B2A4A); border-bottom: 2px solid var(--line); padding-bottom: 3px; }
+.badges.badge-seul { grid-template-columns: minmax(0, 92mm); justify-content: center; margin-top: 10mm; }
+.ident.ident-3 { grid-template-columns: repeat(3, 1fr); }
+
+/* Nom et prénoms étiquetés : pas de confusion entre les deux */
+.cert .nom-prenoms { display: flex; gap: 10mm; justify-content: center; margin: 1mm 0 0; font-size: 12.5px; color: var(--muted); letter-spacing: .02em; }
+.cert .nom-prenoms b { color: var(--ink); font-size: 14px; }
+.badge .nm small { display: block; font-family: "Plus Jakarta Sans", sans-serif; font-size: 7px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.badge .nm-p { margin-top: .8mm; font-size: 16px; }
+
+/* Rapport des activités réalisées */
 .activite-doc { border: 1px solid #DDE7F2; border-radius: 3mm; padding: 4mm 5mm; margin-bottom: 4mm; break-inside: avoid; }
 .activite-doc h4 { margin: 0 0 1.5mm; font-size: 11.5pt; color: #0B2A4A; }
 .activite-doc .infos { display: flex; flex-wrap: wrap; gap: 1mm 6mm; font-size: 9pt; color: #33445C; margin-bottom: 2mm; }

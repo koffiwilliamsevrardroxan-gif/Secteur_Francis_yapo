@@ -7,7 +7,8 @@ $pid = (int)$p['id'];
 
 $niveau = get('n', post('n'));
 if (!isset(NIVEAUX[$niveau])) redirect('formateur/index.php');
-$sem = semestre((int)get('s', post('s'))) ?? semestre_courant();
+// Les formateurs ne voient que le semestre en cours
+$sem = semestre_courant();
 if (!$sem) redirect('formateur/index.php');
 $sid = (int)$sem['id'];
 $ici = 'formateur/niveau.php?n=' . $niveau . '&s=' . $sid;
@@ -37,7 +38,7 @@ if (is_post()) {
             redirect($ici);
         }
         $g = $_POST['g'] ?? [];
-        $erreurs = 0; $bloquees = 0; $changes = 0;
+        $erreurs = 0; $bloquees = 0; $changes = 0; $fautes = [];
         db()->beginTransaction();
         foreach ($g as $key => $cells) {
             $mid = (int)substr((string)$key, 1);
@@ -47,7 +48,7 @@ if (is_post()) {
                     if (!array_key_exists($t . $i, $cells)) continue;
                     $old = $byId[$mid][$t][$i];
                     $r = parse_note((string)$cells[$t . $i]);
-                    if (!$r['ok']) { $erreurs++; continue; }
+                    if (!$r['ok']) { $erreurs++; $fautes[] = $byId[$mid]['nom'] . ' ' . $t . $i . ' « ' . mb_substr((string)$cells[$t . $i], 0, 10) . ' »'; continue; }
                     $oldTxt = $old === null ? '' : ($old['abs'] ? 'ABS' : fmt_saisie($old['val']));
                     $newTxt = !empty($r['vide']) ? '' : (!empty($r['abs']) ? 'ABS' : fmt_saisie($r['val']));
                     if ($oldTxt === $newTxt) continue;
@@ -66,12 +67,17 @@ if (is_post()) {
                 }
             }
         }
+        if ($erreurs) {
+            // Une seule note hors de 0–20 : rien n’est enregistré, le formateur corrige d’abord
+            db()->rollBack();
+            flash("Aucune note enregistrée : $erreurs valeur(s) refusée(s) (" . implode(', ', array_slice($fautes, 0, 6)) . (count($fautes) > 6 ? '…' : '') . '). Une note va de 0 à 20, 0 et 20 compris, sans nombre négatif ; ou ABS pour un absent.', 'err');
+            redirect($ici);
+        }
         set_etat_niveau($pid, $niveau, $sid, 'enregistre');
         db()->commit();
         $msg = $changes . ' note(s) enregistrée(s).';
         if ($bloquees) $msg .= " $bloquees note(s) verrouillée(s) (saisies il y a plus de 7 jours) n’ont pas été modifiées.";
-        if ($erreurs) $msg .= " $erreurs valeur(s) invalide(s) ignorée(s) : une note va de 0 à 20, ou ABS.";
-        flash($msg, ($erreurs || $bloquees) ? 'warn' : 'ok');
+        flash($msg, $bloquees ? 'warn' : 'ok');
         redirect($ici);
     }
     if ($action === 'valider') {
@@ -97,16 +103,32 @@ if (is_post()) {
         redirect($ici);
     }
     if ($action === 'ajouter') {
-        $n = 0;
+        $n = 0; $refus = [];
         foreach (preg_split('/\R/', post('liste')) as $ligne) {
             $parts = preg_split('/\s+/', trim($ligne));
             if (!$parts || $parts[0] === '') continue;
+            // Nom et prénoms obligatoires : une ligne sans prénom est refusée
+            if (count($parts) < 2) { $refus[] = trim($ligne); continue; }
             $nom = majuscules(array_shift($parts));
             $prenoms = prenoms_propres(implode(' ', $parts));
             q('INSERT INTO membres (paroisse_id, niveau, nom, prenoms, identifiant, cree_le) VALUES (?, ?, ?, ?, ?, ?)', [$pid, $niveau, mb_substr($nom, 0, 80), mb_substr($prenoms, 0, 120), generer_identifiant($p['code'], $nom, $prenoms), now()]);
             $n++;
         }
         flash("$n membre(s) ajouté(s). Leurs identifiants ont été créés.");
+        if ($refus) flash('Refusé(s), prénoms manquants : ' . implode(', ', array_slice($refus, 0, 8)) . '. Écrivez le NOM puis les prénoms sur la même ligne.', 'err');
+        redirect($ici);
+    }
+    if ($action === 'prenoms') {
+        $n = 0;
+        foreach (($_POST['pr'] ?? []) as $key => $v) {
+            $mid = (int)substr((string)$key, 1);
+            $v = prenoms_propres((string)$v);
+            if (!isset($byId[$mid]) || $v === '') continue;
+            q('UPDATE membres SET prenoms = ? WHERE id = ? AND paroisse_id = ?', [mb_substr($v, 0, 120), $mid, $pid]);
+            $n++;
+        }
+        journal($qui, 'prénoms complétés', "$n membre(s)");
+        flash("Prénoms enregistrés pour $n membre(s).");
         redirect($ici);
     }
     if ($action === 'supprimer') {
@@ -122,7 +144,8 @@ if (is_post()) {
         foreach (($_POST['r'] ?? []) as $key => $v) {
             $mid = (int)substr((string)$key, 1);
             $r = parse_note((string)$v);
-            if (!isset($byId[$mid]) || !$r['ok'] || isset($r['abs'])) continue;
+            if (!isset($byId[$mid])) continue;
+            if (!$r['ok'] || isset($r['abs'])) { flash('Rattrapage de ' . $byId[$mid]['nom'] . ' refusé : une note va de 0 à 20, 0 et 20 compris.', 'err'); continue; }
             if (!empty($r['vide'])) {
                 q('DELETE FROM rattrapages WHERE membre_id = ? AND annee = ?', [$mid, $sem['annee']]);
             } else {
@@ -163,6 +186,7 @@ page_header(NIVEAUX[$niveau], ['zone' => 'formateur', 'actif' => 'paroisses']);
     <span class="pill pill-grey"><?= icone('cadenas', 12) ?> Note verrouillée 7 jours après sa saisie</span>
     <span class="pill pill-warn">ABS : 2 semaines pour rattraper, sinon 0</span>
     <span class="pill pill-grey">Classé : 2 interrogations et 1 devoir minimum</span>
+    <span class="pill pill-grey">Notes de 0 à 20 (0 et 20 compris), jamais négatives</span>
   </div>
 
   <?php if (!$ms): ?>
@@ -190,7 +214,7 @@ page_header(NIVEAUX[$niveau], ['zone' => 'formateur', 'actif' => 'paroisses']);
                 $tip = $c && $c['abs'] ? 'Absent : rattrapage jusqu’au ' . date_fr(date('Y-m-d', strtotime($c['absent_le']) + RATTRAPAGE_JOURS * 86400)) . ', sinon 0' : ($c && note_verrouillee($c) ? 'Saisie le ' . date_fr($c['saisie_le']) . ' : verrouillée' : '');
             ?>
               <td class="<?= $t === 'I' ? 'ci' : 'cd' ?>" style="text-align:center">
-                <input class="note" name="g[m<?= (int)$m['id'] ?>][<?= $t . $i ?>]" value="<?= e($v) ?>" data-type="<?= $t ?>" inputmode="decimal" aria-label="<?= e($m['nom'] . ' ' . $m['prenoms'] . ' — ' . ($t === 'I' ? 'interrogation ' : 'devoir ') . $i) ?>"<?= $lock ? ' disabled' : '' ?><?= $tip ? ' title="' . e($tip) . '"' : '' ?>>
+                <input class="note" name="g[m<?= (int)$m['id'] ?>][<?= $t . $i ?>]" value="<?= e($v) ?>" data-type="<?= $t ?>" inputmode="decimal" maxlength="5" autocomplete="off" aria-label="<?= e($m['nom'] . ' ' . $m['prenoms'] . ' — ' . ($t === 'I' ? 'interrogation ' : 'devoir ') . $i) ?>"<?= $lock ? ' disabled' : '' ?><?= $tip ? ' title="' . e($tip) . '"' : '' ?>>
               </td>
             <?php endfor; endforeach; ?>
             <td style="text-align:center"><span class="pill <?= $incomplet ? 'pill-warn' : 'pill-ok' ?>"><?= $m['nI'] ?> I · <?= $m['nD'] ?> D<?= $m['absents'] ? ' · ' . $m['absents'] . ' ABS' : '' ?></span></td>
@@ -264,26 +288,37 @@ page_header(NIVEAUX[$niveau], ['zone' => 'formateur', 'actif' => 'paroisses']);
   // Rattrapage annuel : après la clôture du semestre 2, pour les membres sous 11
   if ((int)$sem['numero'] === 2 && $sem['statut'] === 'cloture' && $ms):
       $sous = [];
-      foreach ($ms as $m) { $a = annuel_membre($m, $sem['annee']); if ($a['annuelle'] !== null && $a['annuelle'] < MOYENNE_PASSAGE) $sous[] = [$m, $a]; }
+      foreach ($ms as $m) { $a = annuel_membre($m, $sem['annee']); if ($a['annuelle'] !== null && $a['annuelle'] < moyenne_passage()) $sous[] = [$m, $a]; }
       if ($sous): ?>
   <section class="card stack">
-    <div><h2>Rattrapage annuel</h2><p class="muted">Membres avec une moyenne annuelle inférieure à 11. La note de rattrapage remplace la moyenne annuelle.</p></div>
+    <div><h2>Rattrapage annuel</h2><p class="muted">Membres avec une moyenne annuelle inférieure à <?= fmt_saisie(moyenne_passage()) ?>. La note de rattrapage remplace la moyenne annuelle.</p></div>
     <form method="post" class="stack">
       <?= csrf_field() ?><input type="hidden" name="n" value="<?= e($niveau) ?>"><input type="hidden" name="s" value="<?= $sid ?>"><input type="hidden" name="action" value="rattrapage">
       <div class="table-wrap"><table class="t"><thead><tr><th>Membre</th><th class="num">Moyenne annuelle</th><th>Note de rattrapage</th></tr></thead><tbody>
-        <?php foreach ($sous as [$m, $a]): ?><tr><td class="strong"><?= e($m['nom'] . ' ' . $m['prenoms']) ?></td><td class="num"><?= fmt_note($a['annuelle']) ?></td><td><input name="r[m<?= (int)$m['id'] ?>]" value="<?= e(fmt_saisie($a['rattrapage'])) ?>" inputmode="decimal" style="max-width:120px" aria-label="Rattrapage de <?= e($m['nom']) ?>"></td></tr><?php endforeach; ?>
+        <?php foreach ($sous as [$m, $a]): ?><tr><td class="strong"><?= e($m['nom'] . ' ' . $m['prenoms']) ?></td><td class="num"><?= fmt_note($a['annuelle']) ?></td><td><input class="note-seule" data-sans-abs name="r[m<?= (int)$m['id'] ?>]" value="<?= e(fmt_saisie($a['rattrapage'])) ?>" inputmode="decimal" maxlength="5" autocomplete="off" style="max-width:120px" aria-label="Rattrapage de <?= e($m['nom']) ?>"></td></tr><?php endforeach; ?>
       </tbody></table></div>
       <div><button class="btn">Enregistrer les rattrapages</button></div>
     </form>
   </section>
   <?php endif; endif; ?>
 
+  <?php $sansPrenoms = array_values(array_filter($ms, fn($m) => trim($m['prenoms']) === '')); if ($sansPrenoms): ?>
+  <form method="post" class="card stack" id="prenoms">
+    <?= csrf_field() ?><input type="hidden" name="n" value="<?= e($niveau) ?>"><input type="hidden" name="action" value="prenoms">
+    <div class="notice warn" style="margin:0"><div><strong><?= count($sansPrenoms) ?> membre(s) sans prénoms.</strong> Les prénoms sont obligatoires : ils sont imprimés sur les bulletins, diplômes et badges. Complétez-les ici, ou réimportez la liste de la paroisse.</div></div>
+    <div class="table-wrap"><table class="t"><thead><tr><th>Nom</th><th>Identifiant</th><th>Prénoms</th></tr></thead><tbody>
+      <?php foreach ($sansPrenoms as $m): ?><tr><td class="strong"><?= e($m['nom']) ?></td><td class="code small"><?= e($m['identifiant']) ?></td><td><input name="pr[m<?= (int)$m['id'] ?>]" maxlength="120" autocomplete="off" aria-label="Prénoms de <?= e($m['nom']) ?>"></td></tr><?php endforeach; ?>
+    </tbody></table></div>
+    <div><button class="btn">Enregistrer les prénoms</button></div>
+  </form>
+  <?php endif; ?>
+
   <?php if ($ouvert): ?>
   <section class="grid g2">
     <form method="post" class="card stack">
       <?= csrf_field() ?><input type="hidden" name="n" value="<?= e($niveau) ?>"><input type="hidden" name="s" value="<?= $sid ?>"><input type="hidden" name="action" value="ajouter">
       <div class="row between"><h2>Ajouter des membres</h2><a class="small" href="<?= e(url('formateur/import.php')) ?>">ou importer un fichier Excel →</a></div>
-      <div class="field"><label for="liste">Un membre par ligne : « NOM Prénoms »</label><textarea id="liste" name="liste" rows="4" placeholder="KOUAKOU Serge&#10;ASSI Marie-Claire" required></textarea></div>
+      <div class="field"><label for="liste">Un membre par ligne : « NOM Prénoms » (nom et prénoms obligatoires)</label><textarea id="liste" name="liste" rows="4" placeholder="KOUAKOU Serge&#10;ASSI Marie-Claire" required></textarea></div>
       <div><button class="btn">Ajouter au niveau</button></div>
     </form>
     <?php if ($ms): ?>

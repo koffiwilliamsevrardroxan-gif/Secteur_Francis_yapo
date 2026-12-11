@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS paroisses (
   code CHAR(3) NOT NULL,
   photo VARCHAR(120) NULL,
   aumonier VARCHAR(120) NULL,
+  responsable VARCHAR(120) NULL,
   mdp_hash VARCHAR(255) NOT NULL,
   mdp_change_le DATETIME NULL,
   debloque_le DATETIME NULL,
@@ -158,6 +159,7 @@ CREATE TABLE IF NOT EXISTS comptes_rendus (
   statut ENUM('en_attente','approuve','rejete') NOT NULL DEFAULT 'en_attente',
   commentaire_suivi TEXT NULL,
   decide_le DATETIME NULL,
+  publie_le DATETIME NULL,
   KEY k_cr_paroisse (paroisse_id, date_activite),
   CONSTRAINT fk_cr_paroisse FOREIGN KEY (paroisse_id) REFERENCES paroisses(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -217,57 +219,60 @@ CREATE TABLE IF NOT EXISTS accueil_photos (
   KEY k_accueil_section (section, ordre)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ---------- Version 7 : archives, passage de niveau, activités réalisées ----------
+-- ---------- Version 7 : messagerie, diplômes, fin d’année ----------
 
--- Niveau de chaque servant pendant une année déjà passée (rempli au passage au niveau supérieur)
-CREATE TABLE IF NOT EXISTS membres_historique (
+-- Échanges entre l’espace suivi et chaque paroisse (genre decision : avis sur un envoi)
+CREATE TABLE IF NOT EXISTS messages (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  paroisse_id INT UNSIGNED NOT NULL,
+  sens ENUM('vers_paroisse','vers_suivi') NOT NULL,
+  genre ENUM('message','decision') NOT NULL DEFAULT 'message',
+  auteur VARCHAR(120) NOT NULL,
+  sujet VARCHAR(200) NOT NULL,
+  corps TEXT NULL,
+  lien VARCHAR(200) NULL,
+  cree_le DATETIME NOT NULL,
+  lu_le DATETIME NULL,
+  archive VARCHAR(40) NULL,
+  KEY k_message (paroisse_id, sens, lu_le),
+  CONSTRAINT fk_message_paroisse FOREIGN KEY (paroisse_id) REFERENCES paroisses(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Diplômes créés par l’administrateur (membre_id facultatif)
+CREATE TABLE IF NOT EXISTS diplomes (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  membre_id INT UNSIGNED NULL,
+  nom VARCHAR(80) NOT NULL,
+  prenoms VARCHAR(120) NOT NULL DEFAULT '',
+  paroisse_id INT UNSIGNED NULL,
+  paroisse_nom VARCHAR(150) NOT NULL DEFAULT '',
+  motif VARCHAR(255) NOT NULL,
+  annee VARCHAR(9) NOT NULL,
+  date_diplome DATE NOT NULL,
+  cree_le DATETIME NOT NULL,
+  KEY k_diplome_membre (membre_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Niveau de chaque membre pendant une année archivée (les membres changent de niveau ensuite)
+CREATE TABLE IF NOT EXISTS inscriptions (
   membre_id INT UNSIGNED NOT NULL,
   annee VARCHAR(9) NOT NULL,
   niveau ENUM('N1P','N1A','N2','N3') NOT NULL,
   PRIMARY KEY (membre_id, annee),
-  CONSTRAINT fk_hist_membre FOREIGN KEY (membre_id) REFERENCES membres(id) ON DELETE CASCADE
+  CONSTRAINT fk_inscription_membre FOREIGN KEY (membre_id) REFERENCES membres(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Archives figées : periode = S1, S2 (classement du semestre) ou AN (résultats de l’année)
-CREATE TABLE IF NOT EXISTS archives (
-  annee VARCHAR(9) NOT NULL,
-  periode ENUM('S1','S2','AN') NOT NULL,
-  archive_le DATETIME NOT NULL,
-  PRIMARY KEY (annee, periode)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS archive_resultats (
-  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  annee VARCHAR(9) NOT NULL,
-  periode ENUM('S1','S2','AN') NOT NULL,
-  membre_id INT UNSIGNED NULL,
-  identifiant VARCHAR(16) NOT NULL,
-  nom VARCHAR(80) NOT NULL,
-  prenoms VARCHAR(120) NOT NULL DEFAULT '',
-  paroisse_id INT UNSIGNED NULL,
-  paroisse_code CHAR(3) NOT NULL,
-  paroisse_nom VARCHAR(150) NOT NULL,
-  niveau CHAR(3) NOT NULL,
-  notes VARCHAR(255) NULL,
-  moyenne DECIMAL(5,2) NULL,
-  s1 DECIMAL(5,2) NULL,
-  s2 DECIMAL(5,2) NULL,
-  rattrapage DECIMAL(5,2) NULL,
-  finale DECIMAL(5,2) NULL,
-  rang SMALLINT NULL,
-  exaequo TINYINT(1) NOT NULL DEFAULT 0,
-  rang_paroisse SMALLINT NULL,
-  decision VARCHAR(12) NULL,
-  KEY k_archive (annee, periode, niveau)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS passages (
+-- Résultats figés d’une année archivée (admis, ajournés, lauréats), en JSON
+CREATE TABLE IF NOT EXISTS archives_annee (
   annee VARCHAR(9) NOT NULL PRIMARY KEY,
-  fait_le DATETIME NOT NULL,
-  details TEXT NULL
+  archive_le DATETIME NOT NULL,
+  moyenne_passage DECIMAL(4,2) NOT NULL,
+  resultats LONGTEXT NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Registre des activités réalisées (paroisse_id NULL = activité du secteur)
+-- ---------- Version 9 : registre des activités réalisées ----------
+-- paroisse_id NULL = activité organisée par le secteur
+
 CREATE TABLE IF NOT EXISTS activites (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   nom VARCHAR(200) NOT NULL,

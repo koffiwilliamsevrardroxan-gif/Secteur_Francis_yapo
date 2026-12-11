@@ -11,6 +11,11 @@ function formateur_paroisse(): ?array
     if (!$s) {
         return null;
     }
+    if (formateurs_bloques()) {
+        // Espace fermé par l’administrateur : personne n’y reste connecté
+        unset($_SESSION['formateur']);
+        return null;
+    }
     $p = one('SELECT * FROM paroisses WHERE id = ?', [$s['id']]);
     if (!$p || substr($p['mdp_hash'], -16) !== $s['v']) {
         unset($_SESSION['formateur']);
@@ -28,11 +33,21 @@ function connecter_formateur(array $p): void
 function exiger_formateur(): array
 {
     $p = formateur_paroisse();
+    if (!$p && formateurs_bloques()) {
+        flash(message_formateurs_bloques(), 'err');
+        redirect('paroisses.php');
+    }
     if (!$p) {
         flash('Connectez-vous avec le mot de passe des formateurs de votre paroisse.', 'warn');
         redirect('paroisses.php');
     }
     return $p;
+}
+
+function message_formateurs_bloques(): string
+{
+    $motif = trim((string)reglage('formateurs_bloques_motif', ''));
+    return 'L’espace des formateurs est fermé par l’administration' . ($motif !== '' ? ' (' . $motif . ')' : '') . '. Il rouvrira quand l’administrateur lèvera la fermeture.';
 }
 
 /* ---------- Membres (identifiant unique) ---------- */
@@ -120,9 +135,21 @@ function suivi_connecte(): bool
     return $h !== '' && ($_SESSION['suivi'] ?? '') === substr($h, -16);
 }
 
+/** L’administrateur entre aussi dans l’espace suivi, sans le code. */
+function acces_suivi(): bool
+{
+    return suivi_connecte() || admin_connecte();
+}
+
+/** Nom signé sous les messages et décisions envoyés depuis l’espace suivi. */
+function auteur_suivi(): string
+{
+    return suivi_connecte() ? suivi_nom() : 'Administration du secteur';
+}
+
 function exiger_suivi(): void
 {
-    if (!suivi_connecte()) {
+    if (!acces_suivi()) {
         redirect('suivi/connexion.php');
     }
 }

@@ -18,23 +18,31 @@ if (is_post()) {
     $ligne = one("SELECT * FROM $table WHERE id = ? AND paroisse_id = ?", [$id, $pid]);
     if ($ligne) {
         $a = post('action');
+        $quoi = $table === 'cahiers' ? 'Cahier du samedi ' . date_fr($ligne['samedi']) : 'Compte rendu « ' . $ligne['titre'] . ' »';
+        $lienParoisse = $table === 'cahiers' ? 'formateur/cahier.php' : 'formateur/comptes-rendus.php';
         if ($a === 'approuver') {
             q("UPDATE $table SET statut = 'approuve', commentaire_suivi = ?, decide_le = ?, lu_le = COALESCE(lu_le, ?) WHERE id = ?", [mb_substr(post('commentaire'), 0, 1000) ?: null, now(), now(), $id]);
-            flash('Approuvé. La paroisse le voit dans son espace.');
+            envoyer_message($pid, 'vers_paroisse', auteur_suivi(), $quoi . ' : validé', trim(post('commentaire')), 'decision', $lienParoisse);
+            flash('Approuvé. La paroisse reçoit la validation dans ses messages.');
         } elseif ($a === 'rejeter') {
             if (trim(post('commentaire')) === '') {
                 flash('Pour rejeter, écrivez un commentaire : il est envoyé à la paroisse.', 'err');
             } else {
                 q("UPDATE $table SET statut = 'rejete', commentaire_suivi = ?, decide_le = ?, lu_le = COALESCE(lu_le, ?) WHERE id = ?", [mb_substr(post('commentaire'), 0, 1000), now(), now(), $id]);
+                envoyer_message($pid, 'vers_paroisse', auteur_suivi(), $quoi . ' : non validé', trim(post('commentaire')), 'decision', $lienParoisse);
                 flash($table === 'cahiers' ? 'Rejeté. La paroisse reçoit votre commentaire et doit renvoyer le cahier sous ' . delai_cahier_rejete() . ' jour(s).' : 'Rejeté. La paroisse reçoit votre commentaire.', 'warn');
             }
         } elseif ($a === 'vu') {
             q("UPDATE $table SET lu_le = COALESCE(lu_le, ?) WHERE id = ?", [now(), $id]);
         } elseif ($a === 'annuler') {
-            q("UPDATE $table SET statut = 'en_attente', commentaire_suivi = NULL, decide_le = NULL WHERE id = ?", [$id]);
+            q("UPDATE $table SET statut = 'en_attente', commentaire_suivi = NULL, decide_le = NULL" . ($table === 'comptes_rendus' ? ', publie_le = NULL' : '') . " WHERE id = ?", [$id]);
+            envoyer_message($pid, 'vers_paroisse', auteur_suivi(), $quoi . ' : décision annulée, de nouveau en attente', '', 'decision', $lienParoisse);
             flash('Décision annulée.', 'warn');
+        } elseif ($a === 'publier' && $table === 'comptes_rendus' && $ligne['statut'] === 'approuve') {
+            q('UPDATE comptes_rendus SET publie_le = ? WHERE id = ?', [$ligne['publie_le'] ? null : now(), $id]);
+            flash($ligne['publie_le'] ? 'Activité retirée du site.' : 'Activité publiée : elle apparaît parmi « Nos dernières activités » de l’accueil.', $ligne['publie_le'] ? 'warn' : 'ok');
         }
-        journal(suivi_nom(), ($table === 'cahiers' ? 'cahier ' : 'compte rendu ') . $a, $p['code'] . ' #' . $id);
+        journal(auteur_suivi(), ($table === 'cahiers' ? 'cahier ' : 'compte rendu ') . $a, $p['code'] . ' #' . $id);
     }
     redirect('suivi/paroisse.php?p=' . $pid . '&o=' . $onglet . '&du=' . urlencode(post('du')) . '&au=' . urlencode(post('au')) . '&st=' . urlencode(post('st')));
 }
@@ -127,6 +135,13 @@ $pastille = fn(string $d): string => '<span class="dossier-jour">' . date('j', s
             </form>
           <?php else: ?>
             <p class="small"><span class="strong"><?= e($tl) ?></span> le <?= e(date_fr($l['decide_le'], true)) ?></p>
+            <?php if ($onglet === 'activites' && $l['statut'] === 'approuve'): ?>
+              <form method="post"><?= csrf_field() ?><?= $garde() ?><input type="hidden" name="type" value="cr"><input type="hidden" name="id" value="<?= (int)$l['id'] ?>">
+                <?php if ($l['publie_le']): ?><span class="pill pill-ok"><?= icone('oeil', 12) ?> Sur le site depuis le <?= e(date_fr($l['publie_le'])) ?></span><button class="lien-discret" name="action" value="publier">Retirer du site</button>
+                <?php elseif ($photos): ?><button class="btn btn-sm" name="action" value="publier"><?= icone('maison', 15) ?> Publier sur le site</button>
+                <?php else: ?><span class="muted small">Sans photo : ne peut pas être publiée sur l’accueil.</span><?php endif; ?>
+              </form>
+            <?php endif; ?>
             <form method="post"><?= csrf_field() ?><?= $garde() ?><input type="hidden" name="type" value="<?= $type ?>"><input type="hidden" name="id" value="<?= (int)$l['id'] ?>"><button class="btn btn-ghost btn-sm" name="action" value="annuler">Annuler la décision</button></form>
           <?php endif; ?>
         </div>

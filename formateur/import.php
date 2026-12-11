@@ -33,55 +33,79 @@ if (is_post()) {
             if ($f['size'] > 3 * 1024 * 1024) throw new RuntimeException('Le fichier dépasse 3 Mo.');
             $rows = lire_tableur($f['tmp_name'], $f['name']);
             if (!$rows) throw new RuntimeException('Le fichier est vide.');
-            // Repérer les colonnes à partir de l’en-tête
-            $head = array_map(fn($h) => strtoupper(sans_accents((string)$h)), $rows[0]);
+            // Repérer les colonnes à partir de l’en-tête : les 3 colonnes du modèle sont obligatoires
+            $head = array_map(fn($h) => strtoupper(sans_accents(trim((string)$h))), $rows[0]);
             $cN = $cP = $cL = null;
             foreach ($head as $i => $h) {
                 if ($cP === null && str_contains($h, 'PRENOM')) $cP = $i;
                 elseif ($cN === null && str_contains($h, 'NOM')) $cN = $i;
                 elseif ($cL === null && (str_contains($h, 'NIVEAU') || str_contains($h, 'CLASSE'))) $cL = $i;
             }
-            $start = 1;
-            if ($cN === null || $cL === null) { $cN = 0; $cP = 1; $cL = 2; $start = 0; }
+            $manque = array_keys(array_filter(['NOM' => $cN, 'PRÉNOMS' => $cP, 'NIVEAU' => $cL], fn($c) => $c === null));
+            if ($manque) {
+                journal('Formateurs ' . $p['code'], 'liste refusée', $f['name'] . ' : colonne(s) ' . implode(', ', $manque) . ' absente(s)');
+                throw new RuntimeException('Liste refusée : la première ligne doit contenir les colonnes NOM, PRÉNOMS et NIVEAU, comme dans le modèle. Colonne(s) introuvable(s) : ' . implode(', ', $manque) . '.');
+            }
+            // Membres déjà inscrits sans prénoms : l’import les complète (même nom, un seul candidat)
+            $sansPrenoms = [];
+            foreach ($existants as $m) if (trim($m['prenoms']) === '') $sansPrenoms[cle_nom($m['nom'], '')][] = $m;
             $lignes = [];
-            for ($i = $start; $i < count($rows); $i++) {
+            $vusFichier = [];
+            for ($i = 1; $i < count($rows); $i++) {
                 $r = $rows[$i];
                 $nom = majuscules((string)($r[$cN] ?? ''));
-                $pre = $cP !== null ? prenoms_propres((string)($r[$cP] ?? '')) : '';
-                $rawL = (string)($r[$cL] ?? '');
+                $pre = prenoms_propres((string)($r[$cP] ?? ''));
+                $rawL = trim((string)($r[$cL] ?? ''));
                 if ($nom === '' && $pre === '' && $rawL === '') continue;
                 $niv = niveau_depuis_texte($rawL);
                 $statut = 'nouveau';
                 $ancien = null;
+                $k = cle_nom($nom, $pre);
                 if ($nom === '') $statut = 'err_nom';
+                elseif ($pre === '') $statut = 'err_prenoms';
+                elseif (preg_match('/[0-9]/', $nom . $pre)) $statut = 'err_chiffres';
                 elseif ($niv === null) $statut = 'err_niveau';
+                elseif (isset($vusFichier[$k])) $statut = 'err_doublon';
                 else {
-                    $k = cle_nom($nom, $pre);
                     if (isset($parCle[$k])) {
                         $ancien = $parCle[$k];
                         $statut = $ancien['niveau'] === $niv ? 'inchange' : 'niveau';
+                    } elseif (count($sansPrenoms[cle_nom($nom, '')] ?? []) === 1) {
+                        $ancien = array_shift($sansPrenoms[cle_nom($nom, '')]);
+                        $statut = 'prenoms';
                     }
                 }
-                $lignes[] = ['ligne' => $i + 1, 'nom' => $nom, 'prenoms' => $pre, 'brut' => $rawL, 'niveau' => $niv, 'statut' => $statut, 'ancien_id' => $ancien['id'] ?? null, 'ancien_niveau' => $ancien['niveau'] ?? null];
+                if ($statut === 'err_doublon') $doublonDe = $vusFichier[$k];
+                $vusFichier[$k] ??= $i + 1;
+                $lignes[] = ['ligne' => $i + 1, 'nom' => $nom, 'prenoms' => $pre, 'brut' => $rawL, 'niveau' => $niv, 'statut' => $statut, 'doublon' => $statut === 'err_doublon' ? $doublonDe : null, 'ancien_id' => $ancien['id'] ?? null, 'ancien_niveau' => $ancien['niveau'] ?? null];
             }
             if (!$lignes) throw new RuntimeException('Aucune ligne trouvée. Vérifiez les colonnes NOM, PRÉNOMS, NIVEAU.');
-            $_SESSION['import'] = ['paroisse' => $pid, 'fichier' => $f['name'], 'lignes' => $lignes];
+            $nbErr = count(array_filter($lignes, fn($l) => str_starts_with($l['statut'], 'err')));
+            if ($nbErr) journal('Formateurs ' . $p['code'], 'liste refusée', $f['name'] . " : $nbErr ligne(s) hors modèle");
+            $_SESSION['import'] = ['paroisse' => $pid, 'fichier' => $f['name'], 'lignes' => $lignes, 'refusee' => $nbErr > 0];
         } catch (Throwable $e) {
             flash($e->getMessage(), 'err');
         }
+        redirect('formateur/import.php');
+    }
+    if (post('action') === 'appliquer' && !empty($_SESSION['import']['refusee'])) {
+        flash('Cette liste est refusée : corrigez les lignes signalées dans le fichier puis renvoyez-le.', 'err');
         redirect('formateur/import.php');
     }
     if (post('action') === 'appliquer' && !empty($_SESSION['import']) && (int)$_SESSION['import']['paroisse'] === $pid) {
         $mode = post('mode') === 'remplacer' ? 'remplacer' : 'maj';
         $lignes = $_SESSION['import']['lignes'];
         $vus = [];
-        $aj = $mo = $re = 0;
+        $aj = $mo = $re = $pr = 0;
         db()->beginTransaction();
         foreach ($lignes as $l) {
             if (str_starts_with($l['statut'], 'err')) continue;
             if ($l['ancien_id']) {
                 $vus[] = (int)$l['ancien_id'];
-                if ($l['statut'] === 'niveau') {
+                if ($l['statut'] === 'prenoms') {
+                    q('UPDATE membres SET prenoms = ?, niveau = ? WHERE id = ? AND paroisse_id = ?', [mb_substr($l['prenoms'], 0, 120), $l['niveau'], $l['ancien_id'], $pid]);
+                    $pr++;
+                } elseif ($l['statut'] === 'niveau') {
                     q('UPDATE membres SET niveau = ? WHERE id = ? AND paroisse_id = ?', [$l['niveau'], $l['ancien_id'], $pid]);
                     $mo++;
                 }
@@ -100,9 +124,9 @@ if (is_post()) {
             }
         }
         db()->commit();
-        journal('Formateurs ' . $p['code'], 'import liste', "$aj ajoutés, $mo niveaux modifiés, $re retirés");
+        journal('Formateurs ' . $p['code'], 'import liste', "$aj ajoutés, $pr prénoms complétés, $mo niveaux modifiés, $re retirés");
         unset($_SESSION['import']);
-        flash("Liste mise à jour : $aj membre(s) ajouté(s) avec leur identifiant, $mo niveau(x) modifié(s)" . ($re ? ", $re membre(s) retiré(s)" : '') . '.');
+        flash("Liste mise à jour : $aj membre(s) ajouté(s) avec leur identifiant, $mo niveau(x) modifié(s)" . ($pr ? ", $pr prénom(s) complété(s)" : '') . ($re ? ", $re membre(s) retiré(s)" : '') . '.');
         redirect('formateur/import.php?fait=1');
     }
     if (post('action') === 'annuler') {
@@ -112,7 +136,13 @@ if (is_post()) {
 }
 
 $imp = (!empty($_SESSION['import']) && (int)$_SESSION['import']['paroisse'] === $pid) ? $_SESSION['import'] : null;
-$ST = ['nouveau' => ['Nouveau membre', 'pill-ok'], 'niveau' => ['Niveau modifié', 'pill-info'], 'inchange' => ['Déjà inscrit', 'pill-grey'], 'err_nom' => ['Erreur : nom manquant', 'pill-err'], 'err_niveau' => ['Erreur : niveau inconnu', 'pill-err']];
+$ST = [
+    'nouveau' => ['Nouveau membre', 'pill-ok'], 'niveau' => ['Niveau modifié', 'pill-info'], 'inchange' => ['Déjà inscrit', 'pill-grey'],
+    'prenoms' => ['Prénoms ajoutés au membre inscrit', 'pill-info'],
+    'err_nom' => ['Refusée : nom manquant', 'pill-err'], 'err_prenoms' => ['Refusée : prénoms manquants', 'pill-err'],
+    'err_chiffres' => ['Refusée : chiffres dans le nom', 'pill-err'], 'err_niveau' => ['Refusée : niveau inconnu', 'pill-err'],
+    'err_doublon' => ['Refusée : en double', 'pill-err'],
+];
 page_header('Importer la liste des membres', ['zone' => 'formateur', 'actif' => 'paroisses']);
 ?>
 <main class="wrap section stack" style="gap:22px">
@@ -131,7 +161,7 @@ page_header('Importer la liste des membres', ['zone' => 'formateur', 'actif' => 
     <div class="card stack">
       <span class="kicker">Étape 1</span>
       <h2>Télécharger le modèle</h2>
-      <p class="muted">Trois colonnes : NOM, PRÉNOMS, NIVEAU. Niveaux acceptés : « Niveau 1 Préparatoire » (ou « N1 Prépa »), « Niveau 1 Ancienneté » (ou « N1 Anc »), « Niveau 2 » (ou « N2 »), « Niveau 3 » (ou « N3 »).</p>
+      <p class="muted">Trois colonnes obligatoires : NOM, PRÉNOMS, NIVEAU. Une liste qui ne suit pas ce modèle (colonne absente, prénoms vides, niveau inconnu, nom en double) est refusée en entier, avec le motif sur chaque ligne. Niveaux acceptés : « Niveau 1 Préparatoire » (ou « N1 Prépa »), « Niveau 1 Ancienneté » (ou « N1 Anc »), « Niveau 2 » (ou « N2 »), « Niveau 3 » (ou « N3 »).</p>
       <div class="row"><a class="btn btn-ghost" href="?modele=xlsx"><?= icone('excel', 18) ?> Modèle Excel</a><a class="btn btn-ghost" href="?modele=csv">Modèle CSV</a></div>
     </div>
     <form method="post" enctype="multipart/form-data" class="card stack">
@@ -148,6 +178,9 @@ page_header('Importer la liste des membres', ['zone' => 'formateur', 'actif' => 
     $vusIds = array_filter(array_column($imp['lignes'], 'ancien_id'));
     foreach ($existants as $m) if (!in_array($m['id'], $vusIds)) $absents[] = $m['nom'] . ' ' . $m['prenoms'];
 ?>
+  <?php if (!empty($imp['refusee'])): $nbE = count(array_filter($imp['lignes'], fn($l) => str_starts_with($l['statut'], 'err'))); ?>
+    <div class="notice err" role="alert"><?= icone('cadenas', 22) ?><div><strong>Liste refusée : <?= $nbE ?> ligne(s) ne respectent pas le modèle.</strong> Rien n’a été importé. Le motif est indiqué sur chaque ligne en rouge ci-dessous : corrigez le fichier, puis envoyez-le de nouveau.</div></div>
+  <?php endif; ?>
   <form method="post" class="stack" style="gap:18px">
     <?= csrf_field() ?><input type="hidden" name="action" value="appliquer">
     <section class="card stack">
@@ -158,20 +191,22 @@ page_header('Importer la liste des membres', ['zone' => 'formateur', 'actif' => 
       </div>
       <div class="table-wrap"><table class="t"><thead><tr><th>Ligne</th><th>Nom</th><th>Prénoms</th><th>Niveau dans le fichier</th><th>Niveau reconnu</th><th>Résultat</th></tr></thead><tbody>
         <?php foreach ($imp['lignes'] as $l): [$tl, $tc] = $ST[$l['statut']]; ?>
-          <tr><td class="muted"><?= (int)$l['ligne'] ?></td><td class="strong"><?= e($l['nom'] ?: '(vide)') ?></td><td><?= e($l['prenoms']) ?></td><td class="muted"><?= e($l['brut']) ?></td><td><?= $l['niveau'] ? e(NIVEAUX[$l['niveau']]) : '—' ?></td>
-            <td><span class="pill <?= $tc ?>"><?= e($tl) ?><?= $l['statut'] === 'niveau' ? ' : ' . e(NIVEAUX_COURTS[$l['ancien_niveau']]) . ' → ' . e(NIVEAUX_COURTS[$l['niveau']]) : '' ?></span></td></tr>
+          <tr<?= str_starts_with($l['statut'], 'err') ? ' class="ligne-refusee"' : '' ?>><td class="muted"><?= (int)$l['ligne'] ?></td><td class="strong"><?= e($l['nom'] ?: '(vide)') ?></td><td><?= e($l['prenoms']) ?></td><td class="muted"><?= e($l['brut']) ?></td><td><?= $l['niveau'] ? e(NIVEAUX[$l['niveau']]) : '—' ?></td>
+            <td><span class="pill <?= $tc ?>"><?= e($tl) ?><?= $l['statut'] === 'niveau' ? ' : ' . e(NIVEAUX_COURTS[$l['ancien_niveau']]) . ' → ' . e(NIVEAUX_COURTS[$l['niveau']]) : '' ?><?= $l['statut'] === 'err_doublon' ? ' (déjà ligne ' . (int)$l['doublon'] . ')' : '' ?></span></td></tr>
         <?php endforeach; ?>
       </tbody></table></div>
     </section>
+    <?php if (empty($imp['refusee'])): ?>
     <section class="card stack">
       <h2>Comment mettre à jour ?</h2>
       <label class="row" style="gap:10px;font-weight:500"><input type="radio" name="mode" value="maj" checked style="width:20px;height:20px"> <span><strong>Mettre à jour (conseillé)</strong> : ajoute les nouveaux et corrige les niveaux. Les membres absents du fichier sont gardés.</span></label>
       <label class="row" style="gap:10px;font-weight:500"><input type="radio" name="mode" value="remplacer" style="width:20px;height:20px"> <span><strong>Remplacer toute la liste</strong> : les membres absents du fichier sont retirés de la paroisse<?= $absents ? ' (' . count($absents) . ' : ' . e(implode(', ', array_slice($absents, 0, 6))) . (count($absents) > 6 ? '…' : '') . ')' : '' ?>.</span></label>
-      <p class="muted small">Les lignes en erreur ne sont pas importées : corrigez-les dans le fichier puis recommencez.</p>
+      
       <div class="row"><button class="btn"><?= icone('check', 18) ?> Mettre à jour la liste</button></div>
     </section>
+    <?php endif; ?>
   </form>
-  <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="annuler"><button class="btn btn-ghost btn-sm">Annuler et choisir un autre fichier</button></form>
+  <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="annuler"><button class="btn btn-ghost btn-sm"><?= !empty($imp['refusee']) ? 'Envoyer le fichier corrigé' : 'Annuler et choisir un autre fichier' ?></button></form>
 <?php endif; ?>
 </main>
 <?php page_footer();

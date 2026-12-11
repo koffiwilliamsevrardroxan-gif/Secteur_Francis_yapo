@@ -10,20 +10,21 @@ declare(strict_types=1);
  */
 function membres_avec_notes(int $semestreId, array $f = []): array
 {
-    // Niveau de l’année du semestre : après un passage au niveau supérieur, l’historique garde l’ancien niveau.
-    $annee = (string)val('SELECT annee FROM semestres WHERE id = ?', [$semestreId]);
-    $p = [$annee];
-    $where = ["(m.statut = 'actif' OR (m.statut = 'termine' AND h.membre_id IS NOT NULL))"];
+    // Le niveau d’une année archivée est celui de « inscriptions » : les membres ont changé de niveau depuis.
+    static $annees = [];
+    $annees[$semestreId] ??= (string)val('SELECT annee FROM semestres WHERE id = ?', [$semestreId]);
+    $niv = 'COALESCE(i.niveau, m.niveau)';
+    $where = ["(i.membre_id IS NOT NULL OR m.statut = 'actif')", "m.statut <> 'renvoye'"];
+    $p = [$annees[$semestreId]];
     if (!empty($f['paroisse'])) { $where[] = 'm.paroisse_id = ?'; $p[] = (int)$f['paroisse']; }
-    if (!empty($f['niveau'])) { $where[] = 'COALESCE(h.niveau, m.niveau) = ?'; $p[] = $f['niveau']; }
+    if (!empty($f['niveau'])) { $where[] = "$niv = ?"; $p[] = $f['niveau']; }
     if (!empty($f['membre'])) { $where[] = 'm.id = ?'; $p[] = (int)$f['membre']; }
     if (!empty($f['envoyes'])) {
-        $where[] = "EXISTS (SELECT 1 FROM niveaux_etat ne WHERE ne.paroisse_id = m.paroisse_id AND ne.niveau = COALESCE(h.niveau, m.niveau) AND ne.semestre_id = ? AND ne.etat = 'envoye')";
+        $where[] = "EXISTS (SELECT 1 FROM niveaux_etat ne WHERE ne.paroisse_id = m.paroisse_id AND ne.niveau = $niv AND ne.semestre_id = ? AND ne.etat = 'envoye')";
         $p[] = $semestreId;
     }
-    $membres = all('SELECT m.*, COALESCE(h.niveau, m.niveau) AS niveau, p.nom AS paroisse_nom, p.code AS paroisse_code FROM membres m JOIN paroisses p ON p.id = m.paroisse_id'
-        . ' LEFT JOIN membres_historique h ON h.membre_id = m.id AND h.annee = ? WHERE '
-        . implode(' AND ', $where) . ' ORDER BY m.nom, m.prenoms', $p);
+    $membres = all("SELECT m.*, $niv AS niveau, p.nom AS paroisse_nom, p.code AS paroisse_code FROM membres m JOIN paroisses p ON p.id = m.paroisse_id
+        LEFT JOIN inscriptions i ON i.membre_id = m.id AND i.annee = ? WHERE " . implode(' AND ', $where) . ' ORDER BY m.nom, m.prenoms', $p);
     $byId = [];
     foreach ($membres as &$m) {
         $m['I'] = array_fill(1, NB_INTERROS, null);
@@ -200,7 +201,7 @@ function annuel_membre(array $m, string $annee): array
     return [
         's1' => $moys[1] ?? null, 's2' => $moys[2] ?? null, 'annuelle' => $annuelle,
         'rattrapage' => $ratt !== null ? (float)$ratt : null, 'finale' => $finale, 'complet' => $complet,
-        'passe' => $finale !== null && $finale >= MOYENNE_PASSAGE,
+        'passe' => $finale !== null && $finale >= moyenne_passage(),
     ];
 }
 
@@ -221,4 +222,153 @@ function rang_laureat(array $m, int $semestreId): ?int
         }
     }
     return null;
+}
+
+/* ---------- Fin d’année ---------- */
+
+/** Libellé de la décision finale de l’année pour un membre de ce niveau. */
+function libelle_decision(string $decision, string $niveau): string
+{
+    if ($decision === 'admis') {
+        $suiv = niveau_suivant($niveau);
+        return $suiv ? 'Admis en ' . NIVEAUX[$suiv] : 'Admis · formation terminée';
+    }
+    return $decision === 'ajourne' ? 'Ajourné' : 'En attente';
+}
+
+/**
+ * Résultats annuels de tous les membres (filtres de membres_avec_notes) :
+ * s1, s2, annuelle = (S1 + S2) ÷ 2, rattrapage, finale, decision (admis | ajourne | attente).
+ */
+function resultats_annee(string $annee, array $f = []): array
+{
+    $sems = all('SELECT * FROM semestres WHERE annee = ? ORDER BY numero', [$annee]);
+    $par = [];
+    foreach ($sems as $s) {
+        foreach (membres_avec_notes((int)$s['id'], $f) as $m) {
+            $id = (int)$m['id'];
+            $par[$id] ??= ['membre' => $m, 's1' => null, 's2' => null];
+            $par[$id]['s' . (int)$s['numero']] = $m['moyenne'];
+        }
+    }
+    $ratt = [];
+    foreach (all('SELECT membre_id, note FROM rattrapages WHERE annee = ?', [$annee]) as $r) $ratt[(int)$r['membre_id']] = (float)$r['note'];
+    $s2clos = count($sems) >= 2 && $sems[1]['statut'] === 'cloture';
+    $seuil = moyenne_passage();
+    $out = [];
+    foreach ($par as $id => $r) {
+        $m = $r['membre'];
+        $annuelle = $r['s1'] !== null && $r['s2'] !== null ? ($r['s1'] + $r['s2']) / 2 : null;
+        $finale = $ratt[$id] ?? $annuelle;
+        $decision = $finale !== null && $s2clos ? ($finale >= $seuil ? 'admis' : 'ajourne') : ($s2clos ? 'ajourne' : 'attente');
+        $out[] = [
+            'id' => $id, 'nom' => $m['nom'], 'prenoms' => $m['prenoms'], 'identifiant' => $m['identifiant'],
+            'paroisse_id' => (int)$m['paroisse_id'], 'paroisse_nom' => $m['paroisse_nom'], 'niveau' => $m['niveau'],
+            's1' => $r['s1'], 's2' => $r['s2'], 'annuelle' => $annuelle, 'rattrapage' => $ratt[$id] ?? null,
+            'finale' => $finale, 'decision' => $decision,
+        ];
+    }
+    usort($out, fn($a, $b) => [array_search($a['niveau'], array_keys(NIVEAUX)), $a['paroisse_nom'], $a['nom'], $a['prenoms']] <=> [array_search($b['niveau'], array_keys(NIVEAUX)), $b['paroisse_nom'], $b['nom'], $b['prenoms']]);
+    return $out;
+}
+
+/** Les 3 meilleures moyennes annuelles (S1 + S2) de chaque niveau du secteur. */
+function laureats_annee(array $resultats, int $n = 3): array
+{
+    $out = [];
+    foreach (array_keys(NIVEAUX) as $niv) {
+        $liste = array_map(fn($r) => $r + ['moyenne' => $r['annuelle'], 'classe' => $r['annuelle'] !== null],
+            array_values(array_filter($resultats, fn($r) => $r['niveau'] === $niv)));
+        $out[$niv] = array_values(array_filter(classer($liste), fn($r) => $r['rang'] !== null && $r['rang'] <= $n));
+    }
+    return $out;
+}
+
+/** Résultats d’une année : figés si l’année est archivée, sinon calculés maintenant. */
+function bilan_annee(string $annee): array
+{
+    $arch = one('SELECT * FROM archives_annee WHERE annee = ?', [$annee]);
+    if ($arch) {
+        $d = json_decode((string)$arch['resultats'], true) ?: [];
+        return ['archive' => $arch, 'resultats' => $d['resultats'] ?? [], 'laureats' => $d['laureats'] ?? [], 'seuil' => (float)$arch['moyenne_passage']];
+    }
+    $res = resultats_annee($annee);
+    return ['archive' => null, 'resultats' => $res, 'laureats' => laureats_annee($res), 'seuil' => moyenne_passage()];
+}
+
+/** Activités réalisées pendant l’année (comptes rendus approuvés), de la rentrée à la fin du semestre 2. */
+function activites_annee(string $annee): array
+{
+    $b = one('SELECT MIN(date_debut) d, MAX(date_fin) f FROM semestres WHERE annee = ?', [$annee]);
+    if (!$b || !$b['d']) return [];
+    return all("SELECT c.*, p.nom AS paroisse_nom FROM comptes_rendus c JOIN paroisses p ON p.id = c.paroisse_id
+        WHERE c.statut = 'approuve' AND c.date_activite BETWEEN ? AND ? ORDER BY c.date_activite, p.nom", [$b['d'], $b['f']]);
+}
+
+/**
+ * Archive l’année : fige les résultats, garde le niveau de chacun pour cette année,
+ * fait monter les admis d’un niveau (Niveau 3 réussi : formation terminée) et prépare l’année suivante.
+ */
+function archiver_annee(string $annee): array
+{
+    $sems = all('SELECT * FROM semestres WHERE annee = ? ORDER BY numero', [$annee]);
+    if (count($sems) < 2 || $sems[1]['statut'] !== 'cloture') {
+        throw new RuntimeException('Clôturez d’abord le semestre 2 de ' . $annee . ' : les résultats doivent être définitifs.');
+    }
+    if (val('SELECT 1 FROM archives_annee WHERE annee = ?', [$annee])) {
+        throw new RuntimeException("L’année $annee est déjà archivée.");
+    }
+    $res = resultats_annee($annee);
+    $laur = laureats_annee($res);
+    $nb = ['admis' => 0, 'ajourne' => 0, 'termine' => 0];
+    db()->beginTransaction();
+    try {
+        q("INSERT IGNORE INTO inscriptions (membre_id, annee, niveau) SELECT id, ?, niveau FROM membres WHERE statut = 'actif'", [$annee]);
+        foreach ($res as $r) {
+            if ($r['decision'] !== 'admis') { $nb['ajourne']++; continue; }
+            $suiv = niveau_suivant($r['niveau']);
+            if ($suiv) {
+                q("UPDATE membres SET niveau = ? WHERE id = ? AND statut = 'actif'", [$suiv, $r['id']]);
+                $nb['admis']++;
+            } else {
+                q("UPDATE membres SET statut = 'termine' WHERE id = ? AND statut = 'actif'", [$r['id']]);
+                $nb['termine']++;
+            }
+        }
+        q('INSERT INTO archives_annee (annee, archive_le, moyenne_passage, resultats) VALUES (?, ?, ?, ?)',
+            [$annee, now(), moyenne_passage(), json_encode(['resultats' => $res, 'laureats' => $laur], JSON_UNESCAPED_UNICODE)]);
+        // Année suivante et ses 2 semestres, s’ils n’existent pas encore
+        if (preg_match('/^(\d{4})-(\d{4})$/', $annee, $mm)) {
+            $suivante = $mm[2] . '-' . ((int)$mm[2] + 1);
+            $a2 = (int)$mm[2] + 1;
+            q('INSERT IGNORE INTO semestres (annee, numero, date_debut, date_fin) VALUES (?, 1, ?, ?)', [$suivante, $mm[2] . '-10-01', $a2 . '-02-28']);
+            q('INSERT IGNORE INTO semestres (annee, numero, date_debut, date_fin) VALUES (?, 2, ?, ?)', [$suivante, $a2 . '-03-01', $a2 . '-07-31']);
+            $nb['suivante'] = $suivante;
+        }
+        db()->commit();
+    } catch (Throwable $e) {
+        db()->rollBack();
+        throw $e;
+    }
+    journal('Administrateur', 'année archivée', "$annee : {$nb['admis']} montent de niveau, {$nb['termine']} terminent, {$nb['ajourne']} ajournés");
+    return $nb;
+}
+
+/** Les deux semestres de l’année sont clôturés : bulletins annuels et listes de fin d’année disponibles. */
+function annee_cloturee(string $annee): bool
+{
+    $s = all('SELECT statut FROM semestres WHERE annee = ? ORDER BY numero', [$annee]);
+    return count($s) >= 2 && $s[0]['statut'] === 'cloture' && $s[1]['statut'] === 'cloture';
+}
+
+/** Rang annuel de chacun dans sa paroisse et son niveau (moyenne finale). Renvoie [id => [rang, total, exaequo]]. */
+function rangs_annuels(array $resultats): array
+{
+    $groupes = [];
+    foreach ($resultats as $r) $groupes[$r['paroisse_id'] . '|' . $r['niveau']][] = $r + ['moyenne' => $r['finale'], 'classe' => $r['finale'] !== null];
+    $out = [];
+    foreach ($groupes as $g) {
+        foreach (classer($g) as $x) $out[(int)$x['id']] = [$x['rang'], count($g), $x['exaequo']];
+    }
+    return $out;
 }

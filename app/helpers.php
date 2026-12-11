@@ -13,7 +13,7 @@ const NB_DEVOIRS = 4;
 const COEF_DEVOIR = 2;
 const VERROU_JOURS = 7;        // une note n’est plus modifiable 7 jours après sa saisie
 const RATTRAPAGE_JOURS = 14;   // un absent a 2 semaines pour rattraper, sinon 0
-const MOYENNE_PASSAGE = 11.0;
+const MOYENNE_PASSAGE = 11.0;   // valeur par défaut : l’administrateur la règle (moyenne_passage())
 
 const ETATS = [
     'saisie' => ['Saisie en cours', 'warn'],
@@ -189,8 +189,12 @@ function parse_note(string $s): array
 
 function sans_accents(string $s): string
 {
-    $t = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s);
-    return $t === false ? $s : $t;
+    // Lettre par lettre : sous Windows, iconv écrit « É » en « 'E » ; on ne garde que la lettre.
+    return (string)preg_replace_callback('/[^\x00-\x7F]/u', function ($m) {
+        $t = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $m[0]);
+        if ($t === false || $t === '') return '';
+        return preg_match('/[A-Za-z]/', $t) ? preg_replace('/[^A-Za-z]/', '', $t) : $t;
+    }, $s);
 }
 
 function cle_nom(string $nom, string $prenoms): string
@@ -402,7 +406,7 @@ function paroisses(): array
     return all('SELECT * FROM paroisses ORDER BY ordre, nom');
 }
 
-const VERSION_BASE = 7;
+const VERSION_BASE = 9;
 
 /** Met à jour la base d’un site déjà installé (nouvelles tables), une seule fois. */
 function migrer_base(): void
@@ -426,12 +430,10 @@ function migrer_base(): void
             // Le suivi du cahier commence au prochain samedi : personne n’est bloqué d’office.
             set_reglage('cahier_debut', date('Y-m-d', strtotime('next saturday', strtotime('yesterday'))));
         }
-        $st = (string)val("SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'membres' AND COLUMN_NAME = 'statut'");
-        if ($st !== '' && !str_contains($st, 'termine')) {
-            db()->exec("ALTER TABLE membres MODIFY statut ENUM('actif','renvoye','retire','termine') NOT NULL DEFAULT 'actif'");
-        }
         migrer_accueil_v5();
         migrer_accueil_v6();
+        migrer_v7();
+        migrer_v8();
         set_reglage('version_base', (string)VERSION_BASE);
     } catch (Throwable $e) {
         // base non installée, ou mise à jour interrompue : elle sera retentée au prochain chargement
@@ -449,11 +451,7 @@ function maintenance_automatique(): void
     $fait = true;
     try {
         $auj = date('Y-m-d');
-        $aClore = all("SELECT * FROM semestres WHERE statut = 'en_cours' AND date_fin < ?", [$auj]);
         q("UPDATE semestres SET statut = 'cloture', cloture_le = ? WHERE statut = 'en_cours' AND date_fin < ?", [now(), $auj]);
-        foreach ($aClore as $s) {
-            archiver_semestre($s);
-        }
         if (!val("SELECT 1 FROM semestres WHERE statut = 'en_cours'")) {
             q("UPDATE semestres SET statut = 'en_cours' WHERE statut = 'a_venir' AND date_debut <= ? AND date_fin >= ? ORDER BY date_debut LIMIT 1", [$auj, $auj]);
         }
@@ -461,5 +459,61 @@ function maintenance_automatique(): void
         q('UPDATE notes SET valeur = 0, absent = 0, saisie_le = ? WHERE absent = 1 AND absent_le < ?', [now(), $limite]);
     } catch (Throwable $e) {
         // base pas encore installée
+    }
+}
+
+/** Colonnes ajoutées en version 7 (paroisses.responsable, comptes_rendus.publie_le, statut « termine »). */
+function migrer_v7(): void
+{
+    $cols = fn(string $t) => array_column(all('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?', [$t]), 'COLUMN_NAME');
+    if (!in_array('responsable', $cols('paroisses'), true)) db()->exec('ALTER TABLE paroisses ADD COLUMN responsable VARCHAR(120) NULL AFTER aumonier');
+    if (!in_array('publie_le', $cols('comptes_rendus'), true)) db()->exec('ALTER TABLE comptes_rendus ADD COLUMN publie_le DATETIME NULL');
+    db()->exec("ALTER TABLE membres MODIFY statut ENUM('actif','renvoye','retire','termine') NOT NULL DEFAULT 'actif'");
+}
+
+/** Version 8 : messages archivés par semestre (libellé « Semestre 1 · 2026-2027 »). */
+function migrer_v8(): void
+{
+    $cols = array_column(all("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'messages'"), 'COLUMN_NAME');
+    if (!in_array('archive', $cols, true)) db()->exec('ALTER TABLE messages ADD COLUMN archive VARCHAR(40) NULL AFTER lu_le');
+}
+
+/* ---------- Réglages de la formation ---------- */
+
+/** Moyenne annuelle exigée pour passer au niveau supérieur (réglée par l’administrateur). */
+function moyenne_passage(): float
+{
+    $v = (float)str_replace(',', '.', (string)reglage('moyenne_passage', (string)MOYENNE_PASSAGE));
+    return $v > 0 && $v <= 20 ? $v : MOYENNE_PASSAGE;
+}
+
+/** L’administrateur a fermé l’espace des formateurs (vacances…). */
+function formateurs_bloques(): bool
+{
+    return reglage('formateurs_bloques', '') === '1';
+}
+
+function niveau_suivant(string $niveau): ?string
+{
+    $k = array_keys(NIVEAUX);
+    $i = array_search($niveau, $k, true);
+    return $i !== false && isset($k[$i + 1]) ? $k[$i + 1] : null;
+}
+
+/* ---------- Messagerie suivi ↔ paroisses ---------- */
+
+function envoyer_message(int $pid, string $sens, string $auteur, string $sujet, string $corps = '', string $genre = 'message', ?string $lien = null): void
+{
+    q('INSERT INTO messages (paroisse_id, sens, genre, auteur, sujet, corps, lien, cree_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [$pid, $sens, $genre, mb_substr($auteur, 0, 120), mb_substr($sujet, 0, 200), mb_substr($corps, 0, 5000) ?: null, $lien, now()]);
+}
+
+/** Messages non lus : reçus par une paroisse (vers_paroisse) ou par le suivi (vers_suivi, toutes paroisses si $pid = 0). */
+function messages_non_lus(string $sens, int $pid = 0): int
+{
+    try {
+        return (int)val('SELECT COUNT(*) FROM messages WHERE sens = ? AND lu_le IS NULL AND archive IS NULL' . ($pid ? ' AND paroisse_id = ?' : ''), $pid ? [$sens, $pid] : [$sens]);
+    } catch (Throwable $e) {
+        return 0;
     }
 }

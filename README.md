@@ -67,43 +67,42 @@ Il fonctionne sur un hébergement mutualisé classique (cPanel).
 Les boutons « Imprimer » ouvrent une page A4 prête à imprimer. Cliquez sur
 **« Imprimer / Enregistrer en PDF »** puis choisissez **« Enregistrer au format PDF »** comme imprimante.
 
-## 4 bis. Fin d’année, archives et activités
-*Administration › Résultats et archives* :
-1. **À chaque clôture de semestre**, le classement du semestre est archivé automatiquement.
-2. Après la clôture du semestre 2, les formateurs saisissent les **notes de rattrapage** (moyenne annuelle sous 11).
-3. L’administrateur clique sur **« Archiver l’année »**. Cela fige :
-   - le semestre 1 ;
-   - le semestre 2 ;
-   - les résultats de l’année : admis, ajournés et lauréats.
-4. Il peut alors télécharger :
-   - les **admis et ajournés par paroisse**, en PDF à signer (une page par paroisse) et en Excel (une feuille par paroisse, plus une feuille « Admis » et une feuille « Ajournés ») ;
-   - le **classement complet** (PDF et Excel) ;
-   - le **tableau des lauréats**.
-5. Dernière étape : **« Faire passer les admis »**.
-   - Les admis montent au niveau supérieur. Les correspondances sont réglables, par exemple N1 Préparatoire → N1 Ancienneté → N2 → N3.
-   - Les admis du Niveau 3 terminent leur formation. Ils gardent leur identifiant et leur attestation.
-   - Les ajournés restent à leur niveau.
-   - Cette étape ne se fait qu’une fois par année. Ensuite, l’année ne peut plus être rouverte.
-6. Toutes les années archivées restent consultables à tout moment, en choisissant l’année dans la liste.
+## 4 bis. Fin d’année, historique et activités
+*Administration › Fin d’année* :
+1. Réglez la **moyenne de passage** (11 par défaut).
+2. Après la clôture du semestre 2, les formateurs saisissent les **notes de rattrapage**.
+3. Consultez et téléchargez :
+   - les **admis et ajournés** : en PDF par paroisse ou pour toutes les paroisses, en Excel avec une feuille « Admis », une feuille « Ajournés » et une feuille par paroisse ;
+   - le **classement annuel complet** (Excel) ;
+   - les **bulletins annuels** ;
+   - les **lauréats de l’année**.
+4. **« Archiver et passer à l’année suivante »** :
+   - fige les résultats ;
+   - garde le niveau de chacun pour cette année ;
+   - fait monter les admis (le Niveau 3 réussi termine la formation) ;
+   - crée l’année suivante.
+
+   Une année archivée ne peut plus être rouverte.
+
+*Administration › Historique des résultats* : les tableaux d’honneur et les classements de chaque semestre, ainsi que les lauréats de chaque année archivée. Tout reste consultable à tout moment.
 
 *Administration › Activités réalisées* : c’est le registre des activités. Pour chacune, on note :
 - le nom, le type, la date, le lieu ;
-- qui l’organise (le secteur ou une paroisse) et le responsable ;
+- qui l’organise et le responsable ;
 - les participants ;
 - une description, un bilan et des photos.
 
-Les comptes rendus envoyés par les paroisses s’y ajoutent automatiquement. On peut télécharger le **rapport des activités** (PDF) et le **registre** (Excel), pour une année ou pour toutes les années.
+Les comptes rendus des paroisses s’y ajoutent. On peut télécharger le rapport (PDF) et le registre (Excel), par année.
 
 ## 4 ter. Avant la mise en ligne (hébergement)
 - `app/config.php` : `'debug' => false`, les identifiants MySQL de l’hébergeur, et `base_path` vide si le site est à la racine du domaine.
-- Activez **HTTPS** : le cookie de session devient alors sécurisé automatiquement.
-- **Supprimez `install.php`** après l’installation. S’il reste en place, il refuse de toute façon une seconde installation.
-- Le fichier `.htaccess` bloque l’accès aux dossiers `app/` et `install/` et l’exécution de PHP dans `uploads/`. Vérifiez que l’hébergeur utilise Apache, ce qui est le cas de cPanel. Sur Nginx, il faut reproduire ces règles.
-- Pour transférer vos données de test depuis XAMPP :
+- Activez **HTTPS** et **supprimez `install.php`** après l’installation.
+- Le fichier `.htaccess` protège `app/` et `install/` et bloque PHP dans `uploads/`. L’hébergement doit utiliser Apache, comme cPanel.
+- Pour transférer vos données depuis XAMPP :
   1. phpMyAdmin local › *Exporter* ;
   2. phpMyAdmin de l’hébergeur › *Importer* ;
   3. copiez aussi le dossier `uploads`.
-- Programmez une **sauvegarde** de la base et du dossier `uploads` au moins une fois par semaine.
+- Sauvegardez la base et le dossier `uploads` au moins une fois par semaine.
 
 ## Mise à jour d’un site déjà installé
 Remplacez les fichiers (sauf `app/config.php` et le dossier `uploads`) : les nouvelles tables sont créées automatiquement à la première visite.

@@ -15,17 +15,16 @@ $u = fn(string $p) => e(url($p));
     <?= select_semestre($sem) ?>
   </div>
 
-  <p class="flash flash-info" style="margin:0"><?= icone('archive', 18) ?><span>Fin d’année : lauréats, admis et ajournés par paroisse, classement annuel et archives sont dans <a href="<?= $u('admin/resultats.php') ?>">Résultats et archives</a>. Le rapport des activités est dans <a href="<?= $u('admin/activites.php') ?>">Activités réalisées</a>.</span></p>
-
   <section class="stack">
     <h2>Documents à imprimer (PDF)</h2>
     <div class="admin-tiles">
       <a class="tile" href="<?= $u('admin/bilan.php?s=' . $sid) ?>"><span class="tag">PDF</span><strong>Bilan du semestre</strong><span class="muted small">Statistiques et graphiques</span></a>
+      <a class="tile" href="<?= $u('imprimer/classement.php?s=' . $sid) ?>"><span class="tag">PDF</span><strong>Classement général</strong><span class="muted small">3 premiers par niveau et paroisses</span></a>
       <a class="tile" href="<?= $u('imprimer/tableau-honneur.php?s=' . $sid) ?>"><span class="tag">PDF</span><strong>Tableau d’honneur</strong><span class="muted small">Les 3 lauréats par niveau</span></a>
-      <a class="tile" href="<?= $u('imprimer/diplome.php?s=' . $sid) ?>"><span class="tag">PDF</span><strong>Tous les diplômes d’honneur</strong><span class="muted small">Un par lauréat</span></a>
+      <a class="tile" href="<?= $u('imprimer/diplome.php?s=' . $sid) ?>"><span class="tag">PDF</span><strong>Tous les diplômes d’honneur</strong><span class="muted small">Un par lauréat, suivi de son badge</span></a>
       <a class="tile" href="<?= $u('imprimer/badge.php?s=' . $sid) ?>"><span class="tag">PDF</span><strong>Tous les badges</strong><span class="muted small">8 par page, à découper</span></a>
       <a class="tile" href="<?= $u('imprimer/attestation.php?a=' . urlencode($sem['annee'])) ?>"><span class="tag">PDF</span><strong>Attestations Niveau 3</strong><span class="muted small">Année <?= e($sem['annee']) ?> (après le semestre 2)</span></a>
-      <a class="tile" href="<?= $u('imprimer/bulletin.php?s=' . $sid) ?>"><span class="tag">PDF</span><strong>Tous les bulletins du secteur</strong><span class="muted small">Par paroisse et par niveau</span></a>
+      <a class="tile" href="<?= $u('imprimer/bulletin.php?p=tous&s=' . $sid) ?>"><span class="tag">PDF</span><strong>Tous les bulletins du secteur</strong><span class="muted small">Par paroisse et par niveau</span></a>
     </div>
   </section>
 

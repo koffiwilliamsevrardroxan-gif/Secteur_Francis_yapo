@@ -118,7 +118,20 @@ $mots = preg_split('/\s+/', trim(texte('bandeau_titre')));
   </section>
   <?php break;
 
-  case 'activites': $activites = photos_section('activites'); if (!$activites) break; ?>
+  case 'activites':
+    // Les 4 dernières activités : comptes rendus publiés par le suivi, complétés au besoin par les photos de l’administration
+    $activites = [];
+    foreach (all("SELECT c.titre, c.date_activite, c.lieu, p.nom AS paroisse_nom, (SELECT fichier FROM photos_envoyees ph WHERE ph.type = 'cr' AND ph.ref_id = c.id ORDER BY ph.id LIMIT 1) AS fichier
+        FROM comptes_rendus c JOIN paroisses p ON p.id = c.paroisse_id WHERE c.publie_le IS NOT NULL AND c.statut = 'approuve'
+        HAVING fichier IS NOT NULL ORDER BY c.date_activite DESC, c.publie_le DESC LIMIT 4") as $c) {
+        $activites[] = ['url' => photo_url($c['fichier'], 'comptes-rendus'), 'legende' => $c['titre'], 'detail' => $c['paroisse_nom'] . ' · ' . date_longue($c['date_activite'])];
+    }
+    if (count($activites) < 4) {
+        foreach (array_slice(array_reverse(photos_section('activites')), 0, 4 - count($activites)) as $ph) {
+            $activites[] = ['url' => url_photo_accueil($ph['fichier']), 'legende' => (string)$ph['legende'], 'detail' => ''];
+        }
+    }
+    if (!$activites) break; ?>
   <section class="section-accueil section-activites section-lumiere" aria-labelledby="t-activites">
     <div class="section-rayons" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="wrap">
@@ -129,8 +142,8 @@ $mots = preg_split('/\s+/', trim(texte('bandeau_titre')));
       <div class="activites thumbs">
         <?php foreach ($activites as $i => $ph): ?>
           <figure class="activite-carte" data-reveal style="--i:<?= $i % 4 ?>;--k:<?= $i ?>">
-            <div class="activite-photo"><?= bouton_photo($ph, false, (string)$ph['legende']) ?></div>
-            <?php if ((string)$ph['legende'] !== ''): ?><figcaption><?= e($ph['legende']) ?></figcaption><?php endif; ?>
+            <div class="activite-photo"><button type="button" class="thumb" data-full="<?= e($ph['url']) ?>" data-legende="<?= e($ph['legende']) ?>" aria-label="<?= e('Agrandir : ' . ($ph['legende'] ?: 'photo')) ?>"><img src="<?= e($ph['url']) ?>" alt="<?= e($ph['legende']) ?>" loading="lazy" decoding="async"></button></div>
+            <?php if ($ph['legende'] !== ''): ?><figcaption><?= e($ph['legende']) ?><?php if ($ph['detail'] !== ''): ?><small><?= e($ph['detail']) ?></small><?php endif; ?></figcaption><?php endif; ?>
           </figure>
         <?php endforeach; ?>
       </div>

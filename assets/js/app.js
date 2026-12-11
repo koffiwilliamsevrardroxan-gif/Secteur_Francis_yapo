@@ -13,6 +13,31 @@
     });
   }
 
+  // ---------- Mot de passe : bouton « Afficher » pour voir ce qu'on tape ----------
+  var OEIL = '<svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="barre" d="M4 4l16 16"/></svg>';
+  tous('input[type="password"]').forEach(function (champ) {
+    var boite = document.createElement('span');
+    boite.className = 'champ-secret';
+    champ.parentNode.insertBefore(boite, champ);
+    boite.appendChild(champ);
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'voir-secret';
+    btn.setAttribute('aria-pressed', 'false');
+    if (champ.id) btn.setAttribute('aria-controls', champ.id);
+    btn.innerHTML = OEIL + '<span>Afficher</span>';
+    boite.appendChild(btn);
+    btn.addEventListener('click', function () {
+      var voir = champ.type === 'password';
+      champ.type = voir ? 'text' : 'password';
+      btn.setAttribute('aria-pressed', voir ? 'true' : 'false');
+      btn.querySelector('span').textContent = voir ? 'Masquer' : 'Afficher';
+      champ.focus();
+    });
+    // Remis en mode caché à l'envoi : le navigateur peut ainsi proposer d'enregistrer le mot de passe.
+    if (champ.form) champ.form.addEventListener('submit', function () { champ.type = 'password'; });
+  });
+
   // ---------- Menus (site et administration) ----------
   function bascule(btn, panneau) {
     if (!btn || !panneau) return;
@@ -44,6 +69,82 @@
     document.addEventListener('animationend', function (e) { if (e.animationName === 'clic') e.target.classList.remove('clic'); });
   }
 
+  // ---------- Filtres sur chaque tableau : recherche + liste par colonne aux valeurs peu nombreuses ----------
+  function sansAccent(t) { return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  tous('table.t').forEach(function (table, n) {
+    var corps = table.tBodies[0];
+    if (!corps || !table.tHead || corps.rows.length < 4 || table.hasAttribute('data-sans-filtre')) return;
+    var lignes = [].slice.call(corps.rows);
+    var entetes = [].slice.call(table.tHead.rows[0].cells);
+    var barre = document.createElement('div');
+    barre.className = 'filtre-tableau';
+    var id = 'filtre-t' + n;
+    barre.innerHTML = '<label class="filtre-recherche"><span>Rechercher</span><input type="search" id="' + id + '" autocomplete="off" spellcheck="false" placeholder="Nom, paroisse…"></label>';
+    var listes = [];
+    entetes.forEach(function (th, i) {
+      var titre = th.textContent.trim();
+      if (!titre) return;
+      var cellules = lignes.map(function (r) { return r.cells[i]; });
+      if (cellules.some(function (c) { return !c || c.querySelector('input, select, textarea, button, form'); })) return;
+      var vals = [];
+      cellules.forEach(function (c) { var v = c.textContent.replace(/\s+/g, ' ').trim(); if (v && vals.indexOf(v) < 0) vals.push(v); });
+      if (vals.length < 2 || vals.length > 12 || vals.length > lignes.length * 0.6) return;
+      vals.sort(function (a, b) { return a.localeCompare(b, 'fr', { numeric: true }); });
+      var lab = document.createElement('label');
+      lab.innerHTML = '<span></span><select><option value="">Tous</option></select>';
+      lab.firstChild.textContent = titre;
+      var sel = lab.querySelector('select');
+      vals.forEach(function (v) { var o = document.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o); });
+      barre.appendChild(lab);
+      listes.push({ i: i, sel: sel });
+    });
+    var etat = document.createElement('span');
+    etat.className = 'filtre-compte';
+    etat.setAttribute('role', 'status');
+    barre.appendChild(etat);
+    var champ = barre.querySelector('input');
+    var textes = lignes.map(function (r) { return sansAccent(r.textContent); });
+    function filtrer() {
+      var mots = sansAccent(champ.value).split(' ').filter(Boolean), vus = 0;
+      lignes.forEach(function (r, k) {
+        var ok = mots.every(function (m) { return textes[k].indexOf(m) >= 0; }) &&
+          listes.every(function (l) { return !l.sel.value || (r.cells[l.i] && r.cells[l.i].textContent.replace(/\s+/g, ' ').trim() === l.sel.value); });
+        r.hidden = !ok;
+        if (ok) vus++;
+      });
+      etat.textContent = vus === lignes.length ? lignes.length + ' ligne' + (lignes.length > 1 ? 's' : '') : vus + ' sur ' + lignes.length + ' ligne' + (lignes.length > 1 ? 's' : '');
+      barre.classList.toggle('actif', vus !== lignes.length);
+    }
+    barre.addEventListener('input', filtrer);
+    barre.addEventListener('change', filtrer);
+    var hote = table.closest('.table-wrap') || table;
+    hote.parentNode.insertBefore(barre, hote);
+    filtrer();
+  });
+
+  // ---------- Saisie des notes : de 0 à 20 compris, jamais négatives ----------
+  var MSG_NOTE = 'Une note va de 0 à 20 (0 et 20 compris), sans nombre négatif. Écrivez ABS pour un absent.';
+  function noteValide(raw) {
+    return /^\d{1,2}([.]\d{1,2})?$/.test(raw) && +raw >= 0 && +raw <= 20;
+  }
+  // Le signe « - » et les lettres (hors ABS) ne s’écrivent pas dans une case de note
+  document.addEventListener('beforeinput', function (e) {
+    var t = e.target;
+    if (!t.matches || !t.matches('input.note, input.note-seule') || !e.data) return;
+    var permis = t.hasAttribute('data-sans-abs') ? /^[0-9.,]+$/ : /^[0-9.,aAbBsS]+$/;
+    if (!permis.test(e.data)) { e.preventDefault(); t.classList.add('refus'); setTimeout(function () { t.classList.remove('refus'); }, 400); }
+  });
+  tous('input.note-seule').forEach(function (inp) {
+    function verif() {
+      var raw = inp.value.trim().replace(',', '.');
+      var bad = raw !== '' && !noteValide(raw);
+      inp.classList.toggle('bad', bad);
+      inp.setCustomValidity(bad ? MSG_NOTE : '');
+    }
+    inp.addEventListener('input', verif);
+    verif();
+  });
+
   // ---------- Saisie des notes : contrôle et moyenne en direct ----------
   tous('.grade-table tbody tr[data-row]').forEach(function (tr) {
     function calc() {
@@ -51,8 +152,9 @@
       tr.querySelectorAll('input.note').forEach(function (inp) {
         var raw = inp.value.trim().replace(',', '.');
         var isAbs = raw.toUpperCase() === 'ABS';
-        var bad = raw !== '' && !isAbs && (isNaN(+raw) || +raw < 0 || +raw > 20);
+        var bad = raw !== '' && !isAbs && !noteValide(raw);
         inp.classList.toggle('bad', bad);
+        inp.setCustomValidity(bad ? MSG_NOTE : '');
         inp.classList.toggle('abs', isAbs);
         if (raw === '' || bad || isAbs) return;
         var c = inp.getAttribute('data-type') === 'D' ? 2 : 1;
