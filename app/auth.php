@@ -43,7 +43,7 @@ function membre_connecte(): ?array
     if (!$id) {
         return null;
     }
-    $m = one("SELECT m.*, p.nom AS paroisse_nom, p.code AS paroisse_code FROM membres m JOIN paroisses p ON p.id = m.paroisse_id WHERE m.id = ? AND m.statut = 'actif'", [$id]);
+    $m = one("SELECT m.*, p.nom AS paroisse_nom, p.code AS paroisse_code FROM membres m JOIN paroisses p ON p.id = m.paroisse_id WHERE m.id = ? AND m.statut IN ('actif', 'termine')", [$id]);
     if (!$m) {
         unset($_SESSION['membre']);
     }

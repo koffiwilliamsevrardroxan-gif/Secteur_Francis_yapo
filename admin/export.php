@@ -26,6 +26,66 @@ if ($type === 'identifiants') {
     envoyer_xlsx('identifiants-membres.xlsx', $f);
 }
 
+if (in_array($type, ['resultats', 'annee_decisions'], true)) {
+    $annee = get('a');
+    if (!in_array($annee, annees(), true)) not_found();
+    $vue = $type === 'annee_decisions' ? 'AN' : (isset(PERIODES[get('v')]) ? get('v') : 'AN');
+    $rows = resultats($annee, $vue, ['paroisse' => (int)get('p')]);
+    $note = fn($v) => $v === null ? '' : round((float)$v, 2);
+    $dec = fn($r) => $r['decision'] ? DECISIONS[$r['decision']] : 'En attente';
+    $f = [];
+    if ($type === 'resultats') {
+        foreach (NIVEAUX as $c => $n) {
+            $lignes = [];
+            foreach ($rows as $r) {
+                if ($r['niveau'] !== $c) continue;
+                $base = [rang_label($r['rang'], $r['exaequo']), $r['nom'], $r['prenoms'], $r['identifiant'], $r['paroisse_nom']];
+                if ($vue === 'AN') {
+                    $lignes[] = array_merge($base, [$note($r['s1']), $note($r['s2']), $note($r['moyenne']), $note($r['rattrapage']), $note($r['finale']), $dec($r)]);
+                } else {
+                    $notes = array_map(fn($k) => $r['notes'][$k] ?? '', array_merge(array_map(fn($i) => 'I' . $i, range(1, NB_INTERROS)), array_map(fn($i) => 'D' . $i, range(1, NB_DEVOIRS))));
+                    $lignes[] = array_merge($base, $notes, [$note($r['moyenne']), rang_label($r['rang_paroisse']), $r['rang'] === null ? 'Non classé' : mention($r['moyenne'])]);
+                }
+            }
+            $ent = ['Rang', 'Nom', 'Prénoms', 'Identifiant', 'Paroisse'];
+            $ent = $vue === 'AN' ? array_merge($ent, ['Moyenne S1', 'Moyenne S2', 'Moyenne annuelle', 'Rattrapage', 'Moyenne retenue', 'Décision'])
+                : array_merge($ent, array_map(fn($i) => 'I' . $i, range(1, NB_INTERROS)), array_map(fn($i) => 'D' . $i, range(1, NB_DEVOIRS)), ['Moyenne', 'Rang paroisse', 'Mention']);
+            $f[] = ['nom' => $n, 'titre' => 'Classement complet · ' . $n . ' · ' . ($vue === 'AN' ? 'Année ' : PERIODES[$vue] . ' · ') . $annee, 'entetes' => $ent, 'largeurs' => array_merge([10, 18, 24, 15, 34], array_fill(0, count($ent) - 5, 11)), 'lignes' => $lignes];
+        }
+        envoyer_xlsx('classement-complet-' . strtolower($vue) . '-' . $annee . '.xlsx', $f);
+    }
+    // Admis et ajournés : feuilles « Admis » et « Ajournés » pour tout le secteur, puis une feuille par paroisse.
+    $ent = ['Paroisse', 'Niveau', 'Nom', 'Prénoms', 'Identifiant', 'Moyenne S1', 'Moyenne S2', 'Moyenne annuelle', 'Rattrapage', 'Moyenne retenue', 'Décision'];
+    $larg = [34, 22, 18, 24, 15, 11, 11, 13, 11, 13, 12];
+    $ligne = fn($r) => [$r['paroisse_nom'], NIVEAUX[$r['niveau']] ?? $r['niveau'], $r['nom'], $r['prenoms'], $r['identifiant'], $note($r['s1']), $note($r['s2']), $note($r['moyenne']), $note($r['rattrapage']), $note($r['finale']), $dec($r)];
+    $ordre = fn($a, $b) => [$a['paroisse_nom'], array_search($a['niveau'], array_keys(NIVEAUX)), $a['nom'], $a['prenoms']] <=> [$b['paroisse_nom'], array_search($b['niveau'], array_keys(NIVEAUX)), $b['nom'], $b['prenoms']];
+    usort($rows, $ordre);
+    foreach (['admis' => 'Admis', 'ajourne' => 'Ajournés'] as $d => $lab) {
+        $f[] = ['nom' => $lab, 'titre' => $lab . ' · Année ' . $annee, 'entetes' => $ent, 'largeurs' => $larg, 'lignes' => array_map($ligne, array_values(array_filter($rows, fn($r) => $r['decision'] === $d)))];
+    }
+    $parP = [];
+    foreach ($rows as $r) $parP[$r['paroisse_code']][] = $r;
+    foreach ($parP as $code => $ls) {
+        usort($ls, fn($a, $b) => [$a['decision'] === 'admis' ? 0 : 1, array_search($a['niveau'], array_keys(NIVEAUX)), $a['nom']] <=> [$b['decision'] === 'admis' ? 0 : 1, array_search($b['niveau'], array_keys(NIVEAUX)), $b['nom']]);
+        $f[] = ['nom' => $code . ' ' . $ls[0]['paroisse_nom'], 'titre' => 'Résultats de l’année ' . $annee . ' · ' . $ls[0]['paroisse_nom'], 'entetes' => $ent, 'largeurs' => $larg, 'lignes' => array_map($ligne, $ls)];
+    }
+    envoyer_xlsx('admis-et-ajournes-' . $annee . (get('p') ? '-' . ($rows[0]['paroisse_code'] ?? '') : '') . '.xlsx', $f);
+}
+
+if ($type === 'activites') {
+    $annee = get('a');
+    [$du, $au] = in_array($annee, annees(), true) ? bornes_annee($annee) : ['1900-01-01', '2999-12-31'];
+    $lignes = [];
+    foreach (activites_periode($du, $au, ['org' => get('o'), 'type' => get('t'), 'comptes_rendus' => true]) as $a) {
+        $lignes[] = [date_fr($a['date_debut']), $a['date_fin'] ? date_fr($a['date_fin']) : '', $a['nom'], $a['type'], $a['lieu'], $a['organisateur'], (string)$a['responsable'], $a['participants'] === null ? '' : (int)$a['participants'], (string)$a['public_vise'], (string)$a['description'], (string)$a['bilan'], (int)$a['nb_photos']];
+    }
+    envoyer_xlsx('activites-realisees' . ($annee ? '-' . $annee : '') . '.xlsx', [[
+        'nom' => 'Activités', 'titre' => 'Activités réalisées' . ($annee ? ' · Année ' . $annee : ''),
+        'entetes' => ['Date', 'Fin', 'Activité', 'Type', 'Lieu', 'Organisée par', 'Responsable', 'Participants', 'Public', 'Description', 'Bilan', 'Photos'],
+        'largeurs' => [12, 12, 36, 18, 26, 30, 24, 12, 20, 50, 40, 8], 'lignes' => $lignes,
+    ]]);
+}
+
 $sem = semestre((int)get('s')) ?? semestre_courant();
 if (!$sem) not_found();
 $sid = (int)$sem['id'];

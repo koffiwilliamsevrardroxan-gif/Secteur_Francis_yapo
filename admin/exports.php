@@ -15,6 +15,8 @@ $u = fn(string $p) => e(url($p));
     <?= select_semestre($sem) ?>
   </div>
 
+  <p class="flash flash-info" style="margin:0"><?= icone('archive', 18) ?><span>Fin d’année : lauréats, admis et ajournés par paroisse, classement annuel et archives sont dans <a href="<?= $u('admin/resultats.php') ?>">Résultats et archives</a>. Le rapport des activités est dans <a href="<?= $u('admin/activites.php') ?>">Activités réalisées</a>.</span></p>
+
   <section class="stack">
     <h2>Documents à imprimer (PDF)</h2>
     <div class="admin-tiles">

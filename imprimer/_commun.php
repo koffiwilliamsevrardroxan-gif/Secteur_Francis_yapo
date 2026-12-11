@@ -7,7 +7,13 @@ function qui_imprime(): array
 {
     if (admin_connecte()) return ['role' => 'admin'];
     if ($p = formateur_paroisse()) return ['role' => 'formateur', 'paroisse' => $p];
-    if ($m = membre_connecte()) return ['role' => 'membre', 'membre' => $m];
+    if ($m = membre_connecte()) {
+        // Document d’un semestre passé : on reprend le niveau qu’avait le servant cette année-là.
+        $s = get('s') ? semestre((int)get('s')) : null;
+        $an = $s ? $s['annee'] : (preg_match('/^\d{4}-\d{4}$/', get('a')) ? get('a') : null);
+        if ($an) $m['niveau'] = niveau_membre_annee($m, $an);
+        return ['role' => 'membre', 'membre' => $m];
+    }
     return ['role' => null];
 }
 

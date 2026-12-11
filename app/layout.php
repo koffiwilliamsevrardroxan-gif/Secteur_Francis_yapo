@@ -10,6 +10,7 @@ function icone(string $nom, int $taille = 20): string
         'imprimer' => '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/>',
         'excel' => '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 13l4 5M13 13l-4 5"/>',
         'upload' => '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+        'archive' => '<path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/>',
         'trophee' => '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
         'utilisateur' => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
         'eglise' => '<path d="M12 2v4M10 4h4"/><path d="M6 21V11l6-5 6 5v10"/><path d="M3 21h18"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/>',
@@ -59,9 +60,13 @@ const MENU_ADMIN = [
         ['admin/paroisses.php', 'Paroisses', 'eglise'],
         ['admin/publications.php', 'Publications', 'trophee'],
         ['admin/bilan.php', 'Bilan du semestre', 'graph'],
+        ['admin/resultats.php', 'Résultats et archives', 'archive'],
         ['admin/exports.php', 'Impressions et exports', 'imprimer'],
     ],
-    'Suivi' => [['admin/cahiers.php', 'Suivi des cahiers', 'cahier']],
+    'Suivi' => [
+        ['admin/cahiers.php', 'Suivi des cahiers', 'cahier'],
+        ['admin/activites.php', 'Activités réalisées', 'calendrier'],
+    ],
     'Sécurité' => [['admin/reglages.php', 'Sécurité et réglages', 'bouclier']],
 ];
 

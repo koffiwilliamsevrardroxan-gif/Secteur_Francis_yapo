@@ -9,13 +9,19 @@ if (is_post()) {
     $a = post('action');
     if ($a === 'cloturer' && $s) {
         q("UPDATE semestres SET statut = 'cloture', cloture_le = ? WHERE id = ?", [now(), $s['id']]);
+        archiver_semestre($s);
         journal('Administrateur', 'semestre clôturé', semestre_label($s));
-        flash(semestre_label($s) . ' clôturé : plus aucune saisie, les bulletins sont disponibles.');
+        flash(semestre_label($s) . ' clôturé et archivé : plus aucune saisie, les bulletins sont disponibles.');
     } elseif ($a === 'ouvrir' && $s) {
-        if (val("SELECT 1 FROM semestres WHERE statut = 'en_cours' AND id <> ?", [$s['id']])) {
+        if (passage_fait($s['annee'])) {
+            flash('Les servants de ' . $s['annee'] . ' sont déjà passés au niveau supérieur : ce semestre ne peut plus être rouvert. Il reste consultable dans « Résultats et archives ».', 'err');
+        } elseif (val("SELECT 1 FROM semestres WHERE statut = 'en_cours' AND id <> ?", [$s['id']])) {
             flash('Un autre semestre est déjà en cours : clôturez-le d’abord.', 'err');
         } else {
             q("UPDATE semestres SET statut = 'en_cours', cloture_le = NULL WHERE id = ?", [$s['id']]);
+            // Les archives de ce semestre et de l’année ne sont plus à jour : elles seront refaites à la clôture.
+            q("DELETE FROM archives WHERE annee = ? AND periode IN (?, 'AN')", [$s['annee'], 'S' . $s['numero']]);
+            q("DELETE FROM archive_resultats WHERE annee = ? AND periode IN (?, 'AN')", [$s['annee'], 'S' . $s['numero']]);
             if ($s['date_fin'] < date('Y-m-d')) {
                 q('UPDATE semestres SET date_fin = ? WHERE id = ?', [date('Y-m-d', time() + 14 * 86400), $s['id']]);
                 flash('La date de fin était passée : elle a été repoussée de 2 semaines. Modifiez-la si besoin.', 'warn');

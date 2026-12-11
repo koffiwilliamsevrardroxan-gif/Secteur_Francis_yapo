@@ -7,7 +7,10 @@ $annee = get('a');
 if (!preg_match('/^\d{4}-\d{4}$/', $annee)) refuser('Année inconnue.');
 $cands = [];
 if ($qui['role'] === 'admin') {
-    $cands = all("SELECT m.*, p.nom AS paroisse_nom FROM membres m JOIN paroisses p ON p.id = m.paroisse_id WHERE m.niveau = 'N3' AND m.statut = 'actif' ORDER BY p.ordre, m.nom");
+    // Niveau de l’année demandée : après le passage au niveau supérieur, l’historique garde l’ancien niveau.
+    $cands = all("SELECT m.*, p.nom AS paroisse_nom FROM membres m JOIN paroisses p ON p.id = m.paroisse_id
+        LEFT JOIN membres_historique h ON h.membre_id = m.id AND h.annee = ?
+        WHERE COALESCE(h.niveau, m.niveau) = 'N3' AND (m.statut = 'actif' OR (m.statut = 'termine' AND h.membre_id IS NOT NULL)) ORDER BY p.ordre, m.nom", [$annee]);
 } elseif ($qui['role'] === 'membre' && $qui['membre']['niveau'] === 'N3') {
     $cands = [$qui['membre']];
 } else {

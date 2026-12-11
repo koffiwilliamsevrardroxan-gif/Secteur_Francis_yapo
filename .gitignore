@@ -6,5 +6,6 @@ uploads/bandeau/*
 uploads/cahiers/*
 uploads/comptes-rendus/*
 uploads/accueil/*
+uploads/activites/*
 !uploads/*/.gitkeep
 .DS_Store

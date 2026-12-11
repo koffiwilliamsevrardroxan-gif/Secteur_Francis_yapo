@@ -10,7 +10,7 @@ if (is_post() && isset($_POST['identifiant'])) {
         redirect('membre.php');
     }
     $id = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', post('identifiant')));
-    $m = $id ? one("SELECT * FROM membres WHERE identifiant = ? AND statut = 'actif'", [$id]) : null;
+    $m = $id ? one("SELECT * FROM membres WHERE identifiant = ? AND statut IN ('actif', 'termine')", [$id]) : null;
     if (!$m) {
         noter_echec($cle);
         flash('Identifiant inconnu. Vérifiez-le ou demandez-le à votre formateur.', 'err');
@@ -46,12 +46,19 @@ if (!$m) {
 }
 
 // Semestres dont les notes du niveau ont été envoyées aux membres
-$sems = all("SELECT s.* FROM semestres s JOIN niveaux_etat ne ON ne.semestre_id = s.id AND ne.paroisse_id = ? AND ne.niveau = ? AND ne.etat = 'envoye' ORDER BY s.annee DESC, s.numero DESC", [$m['paroisse_id'], $m['niveau']]);
+// (le niveau d’une année passée vient de l’historique, enregistré au passage au niveau supérieur)
+$sems = all("SELECT s.*, COALESCE(h.niveau, ?) AS niveau_annee FROM semestres s
+    LEFT JOIN membres_historique h ON h.membre_id = ? AND h.annee = s.annee
+    JOIN niveaux_etat ne ON ne.semestre_id = s.id AND ne.paroisse_id = ? AND ne.niveau = COALESCE(h.niveau, ?) AND ne.etat = 'envoye'
+    ORDER BY s.annee DESC, s.numero DESC", [$m['niveau'], $m['id'], $m['paroisse_id'], $m['niveau']]);
+$anneesMembre = array_values(array_unique(array_column($sems, 'annee')));
 $vue = get('v');
 $sem = null;
 foreach ($sems as $s) if ((string)$s['id'] === $vue) $sem = $s;
 if (!$sem && $vue !== 'annee') $sem = $sems[0] ?? null;
 $initiales = mb_substr($m['prenoms'], 0, 1) . mb_substr($m['nom'], 0, 1);
+$mActuel = $m;
+if ($sem) $m['niveau'] = $sem['niveau_annee'];
 
 page_header('Mon espace', ['actif' => 'membre', 'zone' => 'membre']);
 ?>
@@ -61,7 +68,7 @@ page_header('Mon espace', ['actif' => 'membre', 'zone' => 'membre']);
     <div class="stack" style="gap:4px;flex:1 1 320px">
       <span class="muted">Bonjour,</span>
       <h1 style="font-size:1.8rem"><?= e($m['nom'] . ' ' . $m['prenoms']) ?></h1>
-      <span><?= e($m['paroisse_nom']) ?> · <?= e(NIVEAUX[$m['niveau']]) ?></span>
+      <span><?= e($m['paroisse_nom']) ?> · <?= e($mActuel['statut'] === 'termine' ? 'Formation terminée' : NIVEAUX[$mActuel['niveau']]) ?></span>
       <span class="muted small">Identifiant : <strong class="code" style="color:var(--ink)"><?= e($m['identifiant']) ?></strong></span>
     </div>
     <?php if ($sem && ($rl = rang_laureat($m, (int)$sem['id']))): ?>
@@ -117,9 +124,13 @@ page_header('Mon espace', ['actif' => 'membre', 'zone' => 'membre']);
       </div>
     </section>
   <?php else:
-      $annee = $sems[0]['annee'];
+      $annee = in_array(get('a'), $anneesMembre, true) ? get('a') : $anneesMembre[0];
+      foreach ($sems as $s) if ($s['annee'] === $annee) $m['niveau'] = $s['niveau_annee'];
       $a = annuel_membre($m, $annee);
   ?>
+    <?php if (count($anneesMembre) > 1): ?>
+      <nav class="tabs" aria-label="Année"><?php foreach ($anneesMembre as $an): ?><a class="tab" href="?v=annee&amp;a=<?= e(urlencode($an)) ?>"<?= $an === $annee ? ' aria-current="page"' : '' ?>><?= e($an) ?></a><?php endforeach; ?></nav>
+    <?php endif; ?>
     <section class="grid g4">
       <div class="stat" style="box-shadow:var(--shadow)"><span class="muted small">Semestre 1</span><strong style="color:var(--navy-800)"><?= fmt_note($a['s1']) ?></strong></div>
       <div class="stat" style="box-shadow:var(--shadow)"><span class="muted small">Semestre 2</span><strong style="color:var(--navy-800)"><?= fmt_note($a['s2']) ?></strong></div>

@@ -99,3 +99,14 @@ table.doc tfoot td { border-top: 2px solid var(--ink); font-weight: 700; backgro
 .th-level h2 { margin: 0 0 2mm; font-family: "Cormorant Garamond", Georgia, serif; font-size: 20px; color: var(--navy); }
 .th-row { display: grid; grid-template-columns: 14mm 1fr auto; gap: 3mm; align-items: center; padding: 1.5mm 0; border-top: 1px solid #EEF2F7; font-size: 12.5px; }
 .th-row:first-of-type { border-top: 0; }
+
+/* Résultats de fin d’année et registre des activités */
+.doc-h3 { margin: 5mm 0 2mm; font-size: 12pt; color: #0B2A4A; border-left: 3px solid #E3AE34; padding-left: 3mm; break-after: avoid; }
+table.doc th.doc-groupe { text-align: left; font-size: 9.5pt; letter-spacing: .02em; }
+table.doc th.doc-groupe.admis { background: #E3F6EE; color: #0E7A4E; }
+table.doc th.doc-groupe.ajourne { background: #FDECEA; color: #B42318; }
+table.doc tr { break-inside: avoid; }
+.activite-doc { border: 1px solid #DDE7F2; border-radius: 3mm; padding: 4mm 5mm; margin-bottom: 4mm; break-inside: avoid; }
+.activite-doc h4 { margin: 0 0 1.5mm; font-size: 11.5pt; color: #0B2A4A; }
+.activite-doc .infos { display: flex; flex-wrap: wrap; gap: 1mm 6mm; font-size: 9pt; color: #33445C; margin-bottom: 2mm; }
+.activite-doc p { margin: 1mm 0; font-size: 9.5pt; }

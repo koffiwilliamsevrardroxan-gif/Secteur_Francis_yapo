@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS membres (
   nom VARCHAR(80) NOT NULL,
   prenoms VARCHAR(120) NOT NULL DEFAULT '',
   identifiant VARCHAR(16) NOT NULL,
-  statut ENUM('actif','renvoye','retire') NOT NULL DEFAULT 'actif',
+  statut ENUM('actif','renvoye','retire','termine') NOT NULL DEFAULT 'actif',
   cree_le DATETIME NOT NULL,
   UNIQUE KEY uq_identifiant (identifiant),
   KEY k_membre_paroisse (paroisse_id, niveau, statut),
@@ -215,4 +215,80 @@ CREATE TABLE IF NOT EXISTS accueil_photos (
   mise_en_avant TINYINT(1) NOT NULL DEFAULT 0,
   cree_le DATETIME NOT NULL,
   KEY k_accueil_section (section, ordre)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------- Version 7 : archives, passage de niveau, activités réalisées ----------
+
+-- Niveau de chaque servant pendant une année déjà passée (rempli au passage au niveau supérieur)
+CREATE TABLE IF NOT EXISTS membres_historique (
+  membre_id INT UNSIGNED NOT NULL,
+  annee VARCHAR(9) NOT NULL,
+  niveau ENUM('N1P','N1A','N2','N3') NOT NULL,
+  PRIMARY KEY (membre_id, annee),
+  CONSTRAINT fk_hist_membre FOREIGN KEY (membre_id) REFERENCES membres(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Archives figées : periode = S1, S2 (classement du semestre) ou AN (résultats de l’année)
+CREATE TABLE IF NOT EXISTS archives (
+  annee VARCHAR(9) NOT NULL,
+  periode ENUM('S1','S2','AN') NOT NULL,
+  archive_le DATETIME NOT NULL,
+  PRIMARY KEY (annee, periode)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS archive_resultats (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  annee VARCHAR(9) NOT NULL,
+  periode ENUM('S1','S2','AN') NOT NULL,
+  membre_id INT UNSIGNED NULL,
+  identifiant VARCHAR(16) NOT NULL,
+  nom VARCHAR(80) NOT NULL,
+  prenoms VARCHAR(120) NOT NULL DEFAULT '',
+  paroisse_id INT UNSIGNED NULL,
+  paroisse_code CHAR(3) NOT NULL,
+  paroisse_nom VARCHAR(150) NOT NULL,
+  niveau CHAR(3) NOT NULL,
+  notes VARCHAR(255) NULL,
+  moyenne DECIMAL(5,2) NULL,
+  s1 DECIMAL(5,2) NULL,
+  s2 DECIMAL(5,2) NULL,
+  rattrapage DECIMAL(5,2) NULL,
+  finale DECIMAL(5,2) NULL,
+  rang SMALLINT NULL,
+  exaequo TINYINT(1) NOT NULL DEFAULT 0,
+  rang_paroisse SMALLINT NULL,
+  decision VARCHAR(12) NULL,
+  KEY k_archive (annee, periode, niveau)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS passages (
+  annee VARCHAR(9) NOT NULL PRIMARY KEY,
+  fait_le DATETIME NOT NULL,
+  details TEXT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Registre des activités réalisées (paroisse_id NULL = activité du secteur)
+CREATE TABLE IF NOT EXISTS activites (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  nom VARCHAR(200) NOT NULL,
+  type VARCHAR(60) NOT NULL,
+  date_debut DATE NOT NULL,
+  date_fin DATE NULL,
+  lieu VARCHAR(200) NOT NULL,
+  paroisse_id INT UNSIGNED NULL,
+  responsable VARCHAR(150) NULL,
+  participants INT UNSIGNED NULL,
+  public_vise VARCHAR(150) NULL,
+  description TEXT NULL,
+  bilan TEXT NULL,
+  cree_le DATETIME NOT NULL,
+  KEY k_activite_date (date_debut)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS activite_photos (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  activite_id INT UNSIGNED NOT NULL,
+  fichier VARCHAR(120) NOT NULL,
+  KEY k_activite_photo (activite_id),
+  CONSTRAINT fk_activite_photo FOREIGN KEY (activite_id) REFERENCES activites(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

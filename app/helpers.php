@@ -402,7 +402,7 @@ function paroisses(): array
     return all('SELECT * FROM paroisses ORDER BY ordre, nom');
 }
 
-const VERSION_BASE = 6;
+const VERSION_BASE = 7;
 
 /** Met à jour la base d’un site déjà installé (nouvelles tables), une seule fois. */
 function migrer_base(): void
@@ -426,6 +426,10 @@ function migrer_base(): void
             // Le suivi du cahier commence au prochain samedi : personne n’est bloqué d’office.
             set_reglage('cahier_debut', date('Y-m-d', strtotime('next saturday', strtotime('yesterday'))));
         }
+        $st = (string)val("SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'membres' AND COLUMN_NAME = 'statut'");
+        if ($st !== '' && !str_contains($st, 'termine')) {
+            db()->exec("ALTER TABLE membres MODIFY statut ENUM('actif','renvoye','retire','termine') NOT NULL DEFAULT 'actif'");
+        }
         migrer_accueil_v5();
         migrer_accueil_v6();
         set_reglage('version_base', (string)VERSION_BASE);
@@ -445,7 +449,11 @@ function maintenance_automatique(): void
     $fait = true;
     try {
         $auj = date('Y-m-d');
+        $aClore = all("SELECT * FROM semestres WHERE statut = 'en_cours' AND date_fin < ?", [$auj]);
         q("UPDATE semestres SET statut = 'cloture', cloture_le = ? WHERE statut = 'en_cours' AND date_fin < ?", [now(), $auj]);
+        foreach ($aClore as $s) {
+            archiver_semestre($s);
+        }
         if (!val("SELECT 1 FROM semestres WHERE statut = 'en_cours'")) {
             q("UPDATE semestres SET statut = 'en_cours' WHERE statut = 'a_venir' AND date_debut <= ? AND date_fin >= ? ORDER BY date_debut LIMIT 1", [$auj, $auj]);
         }

@@ -10,16 +10,19 @@ declare(strict_types=1);
  */
 function membres_avec_notes(int $semestreId, array $f = []): array
 {
-    $where = ["m.statut = 'actif'"];
-    $p = [];
+    // Niveau de l’année du semestre : après un passage au niveau supérieur, l’historique garde l’ancien niveau.
+    $annee = (string)val('SELECT annee FROM semestres WHERE id = ?', [$semestreId]);
+    $p = [$annee];
+    $where = ["(m.statut = 'actif' OR (m.statut = 'termine' AND h.membre_id IS NOT NULL))"];
     if (!empty($f['paroisse'])) { $where[] = 'm.paroisse_id = ?'; $p[] = (int)$f['paroisse']; }
-    if (!empty($f['niveau'])) { $where[] = 'm.niveau = ?'; $p[] = $f['niveau']; }
+    if (!empty($f['niveau'])) { $where[] = 'COALESCE(h.niveau, m.niveau) = ?'; $p[] = $f['niveau']; }
     if (!empty($f['membre'])) { $where[] = 'm.id = ?'; $p[] = (int)$f['membre']; }
     if (!empty($f['envoyes'])) {
-        $where[] = "EXISTS (SELECT 1 FROM niveaux_etat ne WHERE ne.paroisse_id = m.paroisse_id AND ne.niveau = m.niveau AND ne.semestre_id = ? AND ne.etat = 'envoye')";
+        $where[] = "EXISTS (SELECT 1 FROM niveaux_etat ne WHERE ne.paroisse_id = m.paroisse_id AND ne.niveau = COALESCE(h.niveau, m.niveau) AND ne.semestre_id = ? AND ne.etat = 'envoye')";
         $p[] = $semestreId;
     }
-    $membres = all('SELECT m.*, p.nom AS paroisse_nom, p.code AS paroisse_code FROM membres m JOIN paroisses p ON p.id = m.paroisse_id WHERE '
+    $membres = all('SELECT m.*, COALESCE(h.niveau, m.niveau) AS niveau, p.nom AS paroisse_nom, p.code AS paroisse_code FROM membres m JOIN paroisses p ON p.id = m.paroisse_id'
+        . ' LEFT JOIN membres_historique h ON h.membre_id = m.id AND h.annee = ? WHERE '
         . implode(' AND ', $where) . ' ORDER BY m.nom, m.prenoms', $p);
     $byId = [];
     foreach ($membres as &$m) {
