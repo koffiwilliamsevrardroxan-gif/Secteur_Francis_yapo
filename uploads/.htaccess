@@ -1,6 +1,4 @@
-# Les fichiers envoyés ne doivent jamais être exécutés.
-# Version simple, acceptée par les hébergements mutualisés (InfinityFree, cPanel…).
-Options -Indexes
-<FilesMatch "\.(php|phtml|phar|php\d|cgi|pl|py|sh|htaccess)$">
+# Les fichiers envoyés ne doivent jamais être exécutés
+<FilesMatch "\.(php|phtml|phar|php\d|cgi|pl|py|sh)$">
   Require all denied
 </FilesMatch>
