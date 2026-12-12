@@ -38,9 +38,30 @@ $erreur = '';
 if (!$deja && is_post()) {
     require_post();
     $mdp = post('mdp');
-    if (strlen($mdp) < 8) {
+    $fichier = null; // codes fournis par le fichier d’accès (lu en mémoire, jamais enregistré)
+    $f = $_FILES['acces'] ?? null;
+    if ($f && ($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+        $txt = (string)file_get_contents($f['tmp_name']);
+        $txt = preg_replace('/^\xEF\xBB\xBF/', '', str_replace("\r", '', $txt));
+        $fichier = ['mdps' => []];
+        if (preg_match('/Mot de passe administrateur\s*:\s*(\S+)/u', $txt, $m)) $fichier['admin'] = $m[1];
+        if (preg_match('/cle=([0-9a-f]{48})\b/', $txt, $m)) $fichier['cle'] = $m[1];
+        if (preg_match('/ESPACE SUIVI.*?Code\s*:\s*(\S+)/su', $txt, $m)) $fichier['suivi'] = $m[1];
+        foreach ($PAROISSES as [$code]) if (preg_match('/^' . $code . '\s+(\S{8,})/m', $txt, $m)) $fichier['mdps'][$code] = $m[1];
+        $manque = [];
+        if (empty($fichier['admin'])) $manque[] = 'le mot de passe administrateur';
+        if (empty($fichier['cle'])) $manque[] = 'la clé du lien secret';
+        if (empty($fichier['suivi'])) $manque[] = 'le code du suivi';
+        if (count($fichier['mdps']) < count($PAROISSES)) $manque[] = 'les mots de passe des 10 paroisses';
+        if ($manque) $erreur = 'Le fichier d’accès est incomplet : il manque ' . implode(', ', $manque) . '. Vérifiez que c’est bien le bon fichier TXT.';
+        $mdp = $fichier['admin'] ?? '';
+        unset($txt);
+    }
+    if ($erreur) {
+        // fichier refusé : rien n’est installé
+    } elseif (strlen($mdp) < 8) {
         $erreur = 'Le mot de passe administrateur doit contenir au moins 8 caractères.';
-    } elseif ($mdp !== post('mdp2')) {
+    } elseif (!$fichier && $mdp !== post('mdp2')) {
         $erreur = 'Les deux mots de passe ne correspondent pas.';
     } else {
         $sql = file_get_contents(__DIR__ . '/install/schema.sql');
@@ -51,7 +72,7 @@ if (!$deja && is_post()) {
         $mdps = [];
         $o = 0;
         foreach ($PAROISSES as [$code, $nom]) {
-            $pw = mdp_aleatoire();
+            $pw = $fichier['mdps'][$code] ?? mdp_aleatoire();
             $mdps[] = [$nom, $code, $pw];
             q('INSERT INTO paroisses (nom, code, mdp_hash, ordre) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE mdp_hash = VALUES(mdp_hash)', [$nom, $code, password_hash($pw, PASSWORD_DEFAULT), $o++]);
         }
@@ -60,9 +81,9 @@ if (!$deja && is_post()) {
         $annee = $debut . '-' . ($debut + 1);
         q('INSERT IGNORE INTO semestres (annee, numero, date_debut, date_fin, statut) VALUES (?, 1, ?, ?, ?)', [$annee, "$debut-10-01", ($debut + 1) . '-02-28', 'a_venir']);
         q('INSERT IGNORE INTO semestres (annee, numero, date_debut, date_fin, statut) VALUES (?, 2, ?, ?, ?)', [$annee, ($debut + 1) . '-03-01', ($debut + 1) . '-07-31', 'a_venir']);
-        $codeSuivi = mdp_aleatoire(8);
+        $codeSuivi = $fichier['suivi'] ?? mdp_aleatoire(8);
         set_reglage('suivi_code_hash', password_hash($codeSuivi, PASSWORD_DEFAULT));
-        $cle = bin2hex(random_bytes(24));
+        $cle = $fichier['cle'] ?? bin2hex(random_bytes(24));
         set_reglage('admin_mdp_hash', password_hash($mdp, PASSWORD_DEFAULT));
         set_reglage('admin_cle_hash', hash('sha256', $cle));
         set_reglage('accueil_texte', "La Coordination sectorielle des servants de messe rassemble les servants des dix paroisses du secteur Père Francis Yapo Yapo d’Adzopé, dans le diocèse d’Agboville. Elle accompagne chaque paroisse dans la formation des servants, organise des rencontres communes et veille à la qualité du service liturgique.\n\nLa formation se déroule en quatre niveaux, du Niveau 1 Préparatoire au Niveau 3. Chaque année compte deux semestres, avec interrogations et devoirs. Les meilleurs servants sont honorés au tableau d’honneur du secteur, et le parcours se termine par une attestation de fin de formation.");
@@ -138,12 +159,15 @@ if (!$deja && is_post()) {
     <p><a class="btn" href="<?= e(url('index.php')) ?>">Ouvrir le site</a></p>
   </div>
 <?php else: ?>
-  <form method="post" class="card stack">
+  <form method="post" class="card stack" enctype="multipart/form-data">
     <?= csrf_field() ?>
-    <p>Cette page crée les tables de la base de données, les 10 paroisses et les 2 semestres de l’année. Choisissez le mot de passe administrateur.</p>
+    <p>Cette page crée les tables de la base de données, les 10 paroisses et les 2 semestres de l’année.</p>
     <?php if ($erreur): ?><div class="flash flash-err"><?= e($erreur) ?></div><?php endif; ?>
-    <div class="field"><label for="mdp">Mot de passe administrateur (8 caractères minimum)</label><input id="mdp" type="password" name="mdp" required minlength="8" autocomplete="new-password"></div>
-    <div class="field"><label for="mdp2">Confirmer le mot de passe</label><input id="mdp2" type="password" name="mdp2" required minlength="8" autocomplete="new-password"></div>
+    <div class="field"><label for="acces">Vous avez déjà votre fichier d’accès (TXT) ? Choisissez-le ici</label><input id="acces" type="file" name="acces" accept=".txt,text/plain">
+      <span class="muted small">Le site utilisera exactement les mots de passe et le lien secret écrits dans ce fichier. Le fichier est lu une seule fois et n’est pas enregistré sur le serveur. Dans ce cas, laissez les deux champs ci-dessous vides.</span></div>
+    <p class="muted small">Sinon, choisissez le mot de passe administrateur : les autres codes seront créés au hasard.</p>
+    <div class="field"><label for="mdp">Mot de passe administrateur (8 caractères minimum)</label><input id="mdp" type="password" name="mdp" minlength="8" autocomplete="new-password"></div>
+    <div class="field"><label for="mdp2">Confirmer le mot de passe</label><input id="mdp2" type="password" name="mdp2" minlength="8" autocomplete="new-password"></div>
     <div><button class="btn">Installer le site</button></div>
   </form>
 <?php endif; ?>
