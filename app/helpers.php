@@ -407,6 +407,8 @@ function paroisses(): array
 }
 
 const VERSION_BASE = 9;
+/** Numéro de la version des fichiers du site, affiché en bas du menu de l’administration. */
+const VERSION_SITE = '4 · 12/12/2026';
 
 /** Met à jour la base d’un site déjà installé (nouvelles tables), une seule fois. */
 function migrer_base(): void

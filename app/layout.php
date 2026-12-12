@@ -181,6 +181,7 @@ function page_header(string $titre, array $o = []): void
         }
         echo '<span class="admin-groupe"></span><a href="' . e(url('index.php')) . '">' . icone('oeil', 18) . '<span>Voir le site</span></a>';
         echo '<form method="post" action="' . e(url('admin/deconnexion.php')) . '">' . csrf_field() . '<button class="link">' . icone('cadenas', 18) . '<span>Quitter l’administration</span></button></form>';
+        echo '<span class="admin-version">Version du site : ' . e(VERSION_SITE) . '</span>';
         echo '<button type="button" class="admin-nav-fermer" data-ferme="admin-menu">' . icone('fermer', 18) . '<span>Fermer le menu</span></button>';
         echo '</nav></aside><div class="admin-main">';
     }

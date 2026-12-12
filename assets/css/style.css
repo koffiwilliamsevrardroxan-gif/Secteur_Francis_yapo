@@ -1328,3 +1328,4 @@ tr[hidden] { display: none; }
 @media (max-width: 900px) {
   .js .admin-menu.open .admin-nav-fermer { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; min-height: 44px; border-radius: 12px; border: 1.5px solid var(--line-2); background: var(--sky-50); color: var(--navy-800); font: inherit; font-weight: 700; cursor: pointer; }
 }
+.admin-version { display: block; padding: 14px 12px 0; font-size: .78rem; color: var(--muted); }
