@@ -109,7 +109,15 @@ Remplacez les fichiers (sauf `app/config.php` et le dossier `uploads`) : les nou
 
 ## 5. Sauvegardes
 Activez la **sauvegarde automatique** proposée par l’hébergeur (base MySQL + dossier `uploads`).
-Pour une sauvegarde manuelle : cPanel › *phpMyAdmin* › votre base › *Exporter*.
+Le plus simple : **Administration › Sécurité › Sauvegarde › « Télécharger la sauvegarde complète »**.
+Vous recevez un `.zip` avec `base.sql` (toute la base, archives des années comprises), le dossier `uploads/`
+et un `LISEZ-MOI.txt`. Le tableau de bord rappelle la date de la dernière sauvegarde (orange après 7 jours).
+`app/config.php` n’est jamais inclus.
+
+Pour restaurer : phpMyAdmin › votre base › *Importer* › `base.sql`, puis remplacez le dossier `uploads`.
+Le site revient à la date de la sauvegarde.
+
+Autre possibilité : cPanel › *phpMyAdmin* › votre base › *Exporter* (base seulement, sans les photos).
 
 ## 6. Perte du lien secret
 Depuis un appareil encore autorisé : *Administration › Réglages › Créer une nouvelle clé*.

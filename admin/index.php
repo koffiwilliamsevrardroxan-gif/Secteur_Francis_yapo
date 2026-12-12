@@ -18,6 +18,8 @@ $par = paroisses();
 $bloquees = array_values(array_filter($par, fn($p) => paroisse_bloquee((int)$p['id'])));
 $enAttente = (int)val("SELECT COUNT(*) FROM cahiers WHERE statut = 'en_attente'") + (int)val("SELECT COUNT(*) FROM comptes_rendus WHERE statut = 'en_attente'");
 $masquees = array_filter(array_keys(SECTIONS_ACCUEIL), fn($s) => !section_visible($s));
+require_once APP_DIR . '/sauvegarde.php';
+$joursSauv = jours_depuis_sauvegarde();
 $joursRestants = $courant ? (int)floor((strtotime($courant['date_fin']) - strtotime(date('Y-m-d'))) / 86400) : null;
 page_header('Administration', ['zone' => 'admin']);
 ?>
@@ -44,6 +46,11 @@ page_header('Administration', ['zone' => 'admin']);
       <span class="small strong"><?= icone('maison', 16) ?> Page d’accueil</span>
       <strong><?= count(SECTIONS_ACCUEIL) - count($masquees) ?>/<?= count(SECTIONS_ACCUEIL) ?></strong>
       <span class="small muted"><?= $masquees ? 'Section(s) masquée(s) : ' . e(implode(', ', array_map(fn($s) => SECTIONS_ACCUEIL[$s], $masquees))) . '.' : 'Toutes les sections sont affichées.' ?></span>
+    </a>
+    <a class="alerte <?= $joursSauv === null ? 'rouge' : ($joursSauv > 7 ? 'orange' : 'verte') ?>" href="<?= e(url('admin/sauvegarde.php')) ?>">
+      <span class="small strong"><?= icone('bas', 16) ?> Sauvegarde</span>
+      <strong><?= $joursSauv === null ? 'Jamais' : ($joursSauv === 0 ? 'Aujourd’hui' : 'Il y a ' . $joursSauv . ' j') ?></strong>
+      <span class="small muted"><?= $joursSauv !== null && $joursSauv <= 7 ? 'Sauvegarde récente. Pensez à la refaire chaque semaine.' : 'Téléchargez une copie complète du site (base et photos).' ?></span>
     </a>
   </section>
 

@@ -66,7 +66,7 @@ const MENU_ADMIN = [
         ['admin/exports.php', 'Impressions et exports', 'imprimer'],
     ],
     'Suivi' => [['admin/cahiers.php', 'Suivi des cahiers', 'cahier'], ['admin/activites.php', 'Activités réalisées', 'calendrier'], ['suivi/messages.php', 'Messages aux paroisses', 'mail'], ['suivi/index.php', 'Espace suivi', 'photo']],
-    'Sécurité' => [['admin/reglages.php', 'Sécurité et réglages', 'bouclier']],
+    'Sécurité' => [['admin/reglages.php', 'Sécurité et réglages', 'bouclier'], ['admin/sauvegarde.php', 'Sauvegarde', 'bas']],
 ];
 
 /**
