@@ -75,6 +75,20 @@ if (!$deja && is_post()) {
         $scheme = IS_HTTPS ? 'https' : 'http';
         $lien = $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'votre-site') . url('admin/acces.php?cle=' . $cle);
         $resultat = ['lien' => $lien, 'mdps' => $mdps, 'suivi' => $codeSuivi, 'suivi_url' => $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'votre-site') . url('suivi/connexion.php')];
+        // Récapitulatif à télécharger (fichier TXT créé dans le navigateur, jamais enregistré sur le serveur)
+        $site = $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'votre-site') . url('index.php');
+        $t = "ACCÈS DU SITE DES SERVANTS DE MESSE\r\nSecteur Père Francis Yapo Yapo d’Adzopé\r\nInstallé le " . date('d/m/Y à H:i') . "\r\n\r\n"
+           . "GARDEZ CE FICHIER EN LIEU SÛR (clé USB, dossier privé). Ne l’envoyez dans aucun groupe.\r\n\r\n"
+           . "Adresse du site : $site\r\n\r\n"
+           . "=== 1. ADMINISTRATEUR ===\r\n"
+           . "Lien secret (à ouvrir sur chaque appareil de l’administrateur) :\r\n$lien\r\n"
+           . "Mot de passe administrateur : $mdp\r\n\r\n"
+           . "=== 2. FORMATEURS (un mot de passe par paroisse) ===\r\n"
+           . "Connexion : $site puis cliquer sur la paroisse\r\n";
+        foreach ($mdps as [$n, $c, $pw]) $t .= str_pad($c, 5) . "$pw   $n\r\n";
+        $t .= "\r\n=== 3. ESPACE SUIVI DES PAROISSES ===\r\nAdresse : {$resultat['suivi_url']}\r\nCode : $codeSuivi\r\n\r\n"
+           . "Chaque mot de passe peut être changé ensuite depuis l’administration (Sécurité et réglages).\r\n";
+        $resultat['txt'] = $t;
     }
 }
 ?><!doctype html>
@@ -96,6 +110,12 @@ if (!$deja && is_post()) {
 <?php elseif ($resultat): ?>
   <div class="stack">
     <div class="notice warn"><div><strong>Notez tout ce qui suit maintenant : ces informations ne seront plus jamais affichées.</strong> Ensuite, supprimez le fichier <code>install.php</code> du serveur.</div></div>
+    <div class="card stack" style="gap:10px">
+      <h2>Tout garder dans un fichier</h2>
+      <p>Ce fichier contient le lien secret, le mot de passe administrateur, les 10 mots de passe des formateurs et le code du suivi.</p>
+      <div><a class="btn" download="acces-site-servants.txt" href="data:text/plain;charset=utf-8;base64,<?= base64_encode("\xEF\xBB\xBF" . $resultat['txt']) ?>">Télécharger le fichier TXT</a></div>
+      <p class="muted small">Gardez-le sur une clé USB ou dans un dossier privé. Ne le mettez jamais sur GitHub ni dans un groupe WhatsApp.</p>
+    </div>
     <div class="card stack">
       <h2>1. Votre clé secrète d’administrateur</h2>
       <p>Ouvrez ce lien sur votre téléphone puis sur votre ordinateur : l’onglet « Administration » apparaîtra sur ces appareils. Ne le transmettez à personne.</p>
