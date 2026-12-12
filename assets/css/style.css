@@ -1301,3 +1301,30 @@ tr[hidden] { display: none; }
 .menu .cloche { color: #fff; }
 .subbar-titre { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .flash-info { background: var(--info-bg); color: var(--info); border-color: var(--sky-200); }
+
+/* ---------- Boutons « fermer / rouvrir » des menus (téléphones) ---------- */
+.i-ouvrir, .i-fermer { display: inline-flex; }
+.menu-btn .i-fermer, .admin-nav-btn .i-fermer { display: none; }
+.menu-btn[aria-expanded="true"] .i-ouvrir, .admin-nav-btn[aria-expanded="true"] .i-ouvrir { display: none; }
+.menu-btn[aria-expanded="true"] .i-fermer, .admin-nav-btn[aria-expanded="true"] .i-fermer { display: inline-flex; }
+.admin-nav-fermer { display: none; }
+.subbar-entete { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.subbar-btn { display: none; }
+@media (max-width: 1020px) {
+  .subbar-in { padding: 8px 16px; }
+  .subbar-entete { width: 100%; }
+  .subbar-titre { flex: 1; min-width: 0; }
+  .js .subbar-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; margin-left: auto; min-height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .08); color: #fff; font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
+  .js .subbar-btn:hover { background: rgba(255, 255, 255, .16); }
+  .subbar-btn .i-ouvrir { display: none; }
+  .js .subbar.replie .subbar-btn .i-ouvrir { display: inline-flex; }
+  .js .subbar.replie .subbar-btn .i-fermer { display: none; }
+  .js .subbar.replie nav { display: none; }
+  .js .subbar.replie .subbar-in { padding-top: 6px; padding-bottom: 6px; }
+  .js .subbar.replie .subbar-titre { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .js .subbar.replie .subbar-titre .ico { vertical-align: -3px; }
+  @media (prefers-reduced-motion: no-preference) { .js .subbar:not(.replie) nav { animation: menu-ouvre .25s var(--ease); } }
+}
+@media (max-width: 900px) {
+  .js .admin-menu.open .admin-nav-fermer { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; min-height: 44px; border-radius: 12px; border: 1.5px solid var(--line-2); background: var(--sky-50); color: var(--navy-800); font: inherit; font-weight: 700; cursor: pointer; }
+}

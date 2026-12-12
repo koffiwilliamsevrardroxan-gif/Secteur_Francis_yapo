@@ -5,6 +5,7 @@ function icone(string $nom, int $taille = 20): string
 {
     $p = [
         'croix' => '<path d="M12 2v20M6 8h12"/>',
+        'fermer' => '<path d="M6 6l12 12M18 6L6 18"/>',
         'plus' => '<path d="M12 5v14M5 12h14"/>',
         'cadenas' => '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
         'imprimer' => '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/>',
@@ -69,6 +70,15 @@ const MENU_ADMIN = [
     'Sécurité' => [['admin/reglages.php', 'Sécurité et réglages', 'bouclier'], ['admin/sauvegarde.php', 'Sauvegarde', 'bas']],
 ];
 
+/** Ligne de titre d’un espace (formateurs, membre, suivi) avec le bouton « Masquer / Menu » pour les téléphones. */
+function subbar_entete(string $titreHtml, string $clocheHtml, string $navId): string
+{
+    return '<div class="subbar-entete"><span class="subbar-titre">' . $titreHtml . '</span>' . $clocheHtml
+        . '<button type="button" class="subbar-btn" aria-expanded="true" aria-controls="' . e($navId) . '">'
+        . '<span class="i-fermer">' . icone('fermer', 16) . '</span><span class="i-ouvrir">' . icone('menu', 16) . '</span>'
+        . '<span class="subbar-btn-txt">Masquer</span></button></div>';
+}
+
 /**
  * @param array $o ['zone' => 'public'|'formateur'|'membre'|'suivi'|'admin', 'actif' => 'accueil'…, 'description' => string, 'classe' => string]
  */
@@ -104,7 +114,7 @@ function page_header(string $titre, array $o = []): void
       <img src="<?= e(asset('assets/img/logo.jpg')) ?>" alt="" width="44" height="44">
       <span><strong>Servants de messe</strong><small>Secteur Père Francis Yapo Yapo</small></span>
     </a>
-    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu"><?= icone('menu', 22) ?><span class="sr">Menu</span></button>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu"><span class="i-ouvrir"><?= icone('menu', 22) ?></span><span class="i-fermer"><?= icone('fermer', 22) ?></span><span class="sr">Menu</span></button>
     <nav id="menu" class="menu" aria-label="Navigation principale">
       <?php
       $liens = [
@@ -129,8 +139,8 @@ function page_header(string $titre, array $o = []): void
   </div>
   <?php if ($zone === 'formateur' && ($p = formateur_paroisse())): ?>
   <div class="subbar"><div class="wrap subbar-in">
-    <span class="subbar-titre"><?= icone('cadenas', 16) ?> Espace formateurs · <strong><?= e($p['nom']) ?></strong> <?= cloche(messages_non_lus('vers_paroisse', (int)$p['id']), 'formateur/messages.php') ?></span>
-    <nav aria-label="Espace formateurs">
+    <?= subbar_entete(icone('cadenas', 16) . ' Espace formateurs · <strong>' . e($p['nom']) . '</strong>', cloche(messages_non_lus('vers_paroisse', (int)$p['id']), 'formateur/messages.php'), 'nav-espace') ?>
+    <nav id="nav-espace" aria-label="Espace formateurs">
       <?php $nl = messages_non_lus('vers_paroisse', (int)$p['id']);
       foreach (['formateur/index.php' => 'Les niveaux', 'formateur/messages.php' => 'Messages', 'formateur/cahier.php' => 'Cahier de suivi', 'formateur/comptes-rendus.php' => 'Comptes rendus', 'formateur/import.php' => 'Importer la liste', 'formateur/renvois.php' => 'Servants renvoyés'] as $h => $t): ?>
         <a href="<?= e(url($h)) ?>"<?= basename($_SERVER['SCRIPT_NAME'] ?? '') === basename($h) ? ' aria-current="page"' : '' ?>><?= e($t) ?><?= $h === 'formateur/messages.php' && $nl ? ' <b class="tab-compte">' . $nl . '</b>' : '' ?></a>
@@ -140,13 +150,13 @@ function page_header(string $titre, array $o = []): void
   </div></div>
   <?php elseif ($zone === 'membre' && ($m = membre_connecte())): ?>
   <div class="subbar"><div class="wrap subbar-in">
-    <span><?= icone('utilisateur', 16) ?> Espace membre · <strong><?= e($m['nom'] . ' ' . $m['prenoms']) ?></strong></span>
-    <nav aria-label="Espace membre"><form method="post" action="<?= e(url('deconnexion.php')) ?>"><?= csrf_field() ?><button class="link">Se déconnecter</button></form></nav>
+    <?= subbar_entete(icone('utilisateur', 16) . ' Espace membre · <strong>' . e($m['nom'] . ' ' . $m['prenoms']) . '</strong>', '', 'nav-espace') ?>
+    <nav id="nav-espace" aria-label="Espace membre"><form method="post" action="<?= e(url('deconnexion.php')) ?>"><?= csrf_field() ?><button class="link">Se déconnecter</button></form></nav>
   </div></div>
   <?php elseif ($zone === 'suivi' && acces_suivi()): $nls = messages_non_lus('vers_suivi'); ?>
   <div class="subbar subbar-suivi"><div class="wrap subbar-in">
-    <span class="subbar-titre"><?= icone('photo', 16) ?> Espace suivi des paroisses · <strong><?= e(auteur_suivi()) ?></strong> <?= cloche($nls, 'suivi/messages.php') ?></span>
-    <nav aria-label="Espace suivi">
+    <?= subbar_entete(icone('photo', 16) . ' Espace suivi des paroisses · <strong>' . e(auteur_suivi()) . '</strong>', cloche($nls, 'suivi/messages.php'), 'nav-espace') ?>
+    <nav id="nav-espace" aria-label="Espace suivi">
       <a href="<?= e(url('suivi/index.php')) ?>">Les paroisses</a>
       <a href="<?= e(url('suivi/messages.php')) ?>"<?= basename($_SERVER['SCRIPT_NAME'] ?? '') === 'messages.php' ? ' aria-current="page"' : '' ?>>Messages<?= $nls ? ' <b class="tab-compte">' . $nls . '</b>' : '' ?></a>
       <a href="<?= e(url('suivi/index.php#publication')) ?>">Publication</a>
@@ -161,7 +171,7 @@ function page_header(string $titre, array $o = []): void
     if ($ZONE_PAGE === 'admin-shell') {
         $courant = 'admin/' . basename($_SERVER['SCRIPT_NAME'] ?? '');
         echo '<div class="admin-shell"><aside class="admin-nav" aria-label="Menu de l’administration">';
-        echo '<button type="button" class="admin-nav-btn" aria-expanded="false" aria-controls="admin-menu">' . icone('menu', 18) . ' Menu de l’administration</button>';
+        echo '<button type="button" class="admin-nav-btn" aria-expanded="false" aria-controls="admin-menu"><span class="i-ouvrir">' . icone('menu', 18) . '</span><span class="i-fermer">' . icone('fermer', 18) . '</span> Menu de l’administration</button>';
         echo '<nav id="admin-menu" class="admin-menu">';
         foreach (MENU_ADMIN as $groupe => $items) {
             if ($groupe !== '') echo '<span class="admin-groupe">' . e($groupe) . '</span>';
@@ -171,6 +181,7 @@ function page_header(string $titre, array $o = []): void
         }
         echo '<span class="admin-groupe"></span><a href="' . e(url('index.php')) . '">' . icone('oeil', 18) . '<span>Voir le site</span></a>';
         echo '<form method="post" action="' . e(url('admin/deconnexion.php')) . '">' . csrf_field() . '<button class="link">' . icone('cadenas', 18) . '<span>Quitter l’administration</span></button></form>';
+        echo '<button type="button" class="admin-nav-fermer" data-ferme="admin-menu">' . icone('fermer', 18) . '<span>Fermer le menu</span></button>';
         echo '</nav></aside><div class="admin-main">';
     }
     $f = flashes();

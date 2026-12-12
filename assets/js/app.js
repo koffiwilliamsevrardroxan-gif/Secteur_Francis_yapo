@@ -51,6 +51,36 @@
   }
   bascule(document.querySelector('.menu-btn'), document.getElementById('menu'));
   bascule(document.querySelector('.admin-nav-btn'), document.getElementById('admin-menu'));
+  // Bouton « Fermer le menu » en bas du menu de l'administration (téléphone)
+  tous('[data-ferme]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var panneau = document.getElementById(b.getAttribute('data-ferme'));
+      var btn = document.querySelector('[aria-controls="' + b.getAttribute('data-ferme') + '"]');
+      if (panneau) panneau.classList.remove('open');
+      if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.scrollIntoView({ block: 'nearest' }); btn.focus(); }
+    });
+  });
+
+  // Barre des espaces (formateurs, membre, suivi) : « Masquer » / « Menu » sur téléphone, choix retenu
+  tous('.subbar').forEach(function (barre) {
+    var btn = barre.querySelector('.subbar-btn');
+    if (!btn) return;
+    var txt = btn.querySelector('.subbar-btn-txt');
+    function poser(replie) {
+      barre.classList.toggle('replie', replie);
+      btn.setAttribute('aria-expanded', replie ? 'false' : 'true');
+      btn.setAttribute('aria-label', replie ? 'Afficher le menu de l’espace' : 'Masquer le menu de l’espace');
+      txt.textContent = replie ? 'Afficher' : 'Masquer';
+    }
+    var replie = false;
+    try { replie = localStorage.getItem('barre-espace-repliee') === '1'; } catch (e) {}
+    poser(replie);
+    btn.addEventListener('click', function () {
+      var r = !barre.classList.contains('replie');
+      poser(r);
+      try { localStorage.setItem('barre-espace-repliee', r ? '1' : '0'); } catch (e) {}
+    });
+  });
 
   // Confirmation avant les actions importantes
   tous('form[data-confirm]').forEach(function (f) {
