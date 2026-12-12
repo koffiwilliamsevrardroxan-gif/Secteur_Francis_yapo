@@ -8,6 +8,8 @@ DirectoryIndex index.php
   RewriteRule ^(app|install|\.git)(/|$) - [F,L]
   RewriteRule (^|/)_[^/]*\.php$ - [F,L]
   RewriteRule (^|/)\.(?!well-known) - [F,L]
+  # Dossier des photos envoyées : aucun programme ne peut y être exécuté
+  RewriteRule ^uploads/.*\.(php\d?|phtml|phar|cgi|pl|py|sh)$ - [F,L,NC]
 </IfModule>
 
 <FilesMatch "\.(sql|md|log|sample\.php)$">
